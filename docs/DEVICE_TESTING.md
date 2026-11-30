@@ -69,5 +69,12 @@ Do this as a 15–30 minute walk or run outdoors, earbuds in, phone locked in a 
 | 9 | Crash safety | During a short test run, swipe the app away from Recent apps. Reopen → "Unfinished run" banner → Save works. | |
 | 10 | Battery | Note battery % at start/end of a 30-min run. | |
 
+### Results — run 1, 2026-11-30 evening, S24 Ultra + Fitbit Air (Always visible on)
+- ✅ 1.61 km outdoor run, 10:12 moving time, avg pace 6:22/km, 1 km split 5:59.
+- ✅ **Fitbit Air live HR held for the whole run:** 607 readings, **typically every 1.0 s**, **longest gap 2.0 s**, no gaps over 10 s. Avg 162 / max 179 bpm. Answers Q3/Q4 for runs of ~10 min.
+- ✅ GPS: 613 points, 8 rejected as inaccurate.
+- ✅ Run saved and summary shown. Natural voice in use.
+- ⏳ Still to confirm: a 30+ min run, behaviour after Google Health workout ends, accuracy vs a chest strap / manual pulse.
+
 ## Later milestones
 Checklists are added here per milestone: phone call interruption, GPS tunnel, battery use per hour.
