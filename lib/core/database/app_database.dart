@@ -15,7 +15,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   /// The on-device database used by the real app.
-  AppDatabase.defaults() : super(driftDatabase(name: 'stride_companion'));
+  AppDatabase.defaults() : super(driftDatabase(name: 'zone_coach'));
 
   @override
   int get schemaVersion => 1;

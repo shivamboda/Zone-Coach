@@ -1,6 +1,6 @@
 # Phase 1 Feasibility Report — Fitbit Air Running Companion
 
-*Researched 30 November 2026. Working name: **Stride Companion** (placeholder; do not use "Fitbit" in the app name — it is a Google trademark).*
+*Researched 30 November 2026. App name: **Zone Coach** (chosen later; originally the working name "Stride Companion". "Fitbit" must not be in the name because it is a Google trademark).*
 
 Every claim below is tagged:
 
@@ -189,7 +189,7 @@ The **run session** is the heart of the app. It runs as a state machine (`idle �
 ## 7. Proposed folder structure
 
 ```
-stride_companion/
+zone_coach/
 ├── lib/
 │   ├── main.dart / main_dev.dart        # dev flavour enables simulated sensors
 │   ├── app/                             # app widget, router, theme, DI overrides

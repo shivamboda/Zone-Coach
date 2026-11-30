@@ -2,7 +2,7 @@
 
 ## 2026-11-30 — Milestone 1: foundation
 **Done**
-- Flutter 3.47.5 project (Android + iOS), package `io.github.shivamboda.stride_companion`.
+- Flutter 3.47.5 project (Android + iOS), package `io.github.shivamboda.zone_coach`.
 - Design system (tokens, light/dark theme, StatTile/SectionCard/EmptyState/StatusBadge). Uses system fonts, so the app makes no network calls.
 - Navigation: Home · GhostLap · Run · Recovery · History tabs + Settings.
 - Drift database (runs, GPS points, HR samples, recovery sessions, routes, settings) with a sync-ready schema. Foreign keys are enforced.

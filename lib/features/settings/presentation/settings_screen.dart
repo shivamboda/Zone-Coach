@@ -56,7 +56,7 @@ class SettingsScreen extends ConsumerWidget {
             title: const Text('Open-source licences'),
             onTap: () => showLicensePage(
               context: context,
-              applicationName: 'Stride Companion',
+              applicationName: 'Zone Coach',
             ),
           ),
           const ListTile(

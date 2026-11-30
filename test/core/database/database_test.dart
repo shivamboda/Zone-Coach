@@ -1,10 +1,10 @@
 import 'package:drift/drift.dart' hide isNull;
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stride_companion/core/database/app_database.dart';
-import 'package:stride_companion/features/ghostlap/data/route_repository.dart';
-import 'package:stride_companion/features/history/data/run_repository.dart';
-import 'package:stride_companion/features/settings/data/settings_repository.dart';
+import 'package:zone_coach/core/database/app_database.dart';
+import 'package:zone_coach/features/ghostlap/data/route_repository.dart';
+import 'package:zone_coach/features/history/data/run_repository.dart';
+import 'package:zone_coach/features/settings/data/settings_repository.dart';
 
 import '../../support/test_database.dart';
 

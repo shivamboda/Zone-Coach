@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stride_companion/core/utils/formatters.dart';
+import 'package:zone_coach/core/utils/formatters.dart';
 
 void main() {
   group('Fmt.km', () {

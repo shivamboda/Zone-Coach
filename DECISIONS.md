@@ -10,7 +10,7 @@
 | D5 | 2026-11-30 | GhostLap aligns by distance, not time or raw GPS. Routes match with a 25 m resample / 35 m corridor / 85 % overlap test. | Robust to GPS drift. |
 | D6 | 2026-11-30 | Account and sync are **optional**, Supabase-based, delivered in Milestone 8. The schema uses UUIDs, `updatedAt` and soft-delete from day one. | Keeps the local-first promise. Avoids a later migration. |
 | D7 | 2026-11-30 | Licence: MIT. | Permissive, simple, common for Flutter. |
-| D8 | 2026-11-30 | The app name must not contain "Fitbit". Working name: "Stride Companion". | Trademark. |
+| D8 | 2026-11-30 | The app name must not contain "Fitbit". **Final name: "Zone Coach"** (chosen by the maintainer 2026-11-30). Package/bundle ID `io.github.shivamboda.zone_coach`. | Trademark. |
 | D9 | 2026-11-30 | Android uses a foreground service (`location\|connectedDevice`) and never requests "Allow all the time" location. | Privacy and easier store review. |
 | D10 | 2026-11-30 | **Zero budget for now.** Android is the primary platform and is tested on the S24 Ultra. iOS code is kept working and compiled **unsigned** on the free GitHub Actions macOS runner, but is **not installed or tested on the iPhone 11**. iOS is labelled "builds, untested on device" in the README. | No Apple Developer account and no Mac. Answers Q1. |
 | D11 | 2026-11-30 | No paid services anywhere. Distribution is via GitHub Releases (APK). Google Play ($25 one-off) is deferred. Sync (M8) targets the Supabase free tier or self-hosting only. | Zero budget. |
@@ -22,4 +22,4 @@
 | Q2 | Who funds a hosted sync server for public users? Options: free tier for now, self-host only, or donations. | M8 |
 | Q3 | **Mostly answered on the S24 Ultra:** standard HRS, no OS bonding prompt (the band vibrates), keeps streaming with the screen locked, 5 min stable. Still open: full-run duration, behaviour after a workout ends, 1 vs 2 simultaneous connections. These will be measured by the M2 prototype. | M2 |
 | Q4 | Air live update interval: looks real-time (matches Google Health). Exact interval will be measured by the M2 prototype. | M2 |
-| Q5 | Final app name. | M7 |
+| Q5 | ~~Final app name.~~ **Answered: Zone Coach (D8).** | — |

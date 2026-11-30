@@ -1,11 +1,11 @@
-# Stride Companion
+# Zone Coach
 
-*Working name.* An open-source, privacy-first running companion that **talks to you through your earbuds**, built around the screenless **Google Fitbit Air**. It also works with any standard Bluetooth heart-rate strap.
+An open-source, privacy-first running companion that **talks to you through your earbuds**, built around the screenless **Google Fitbit Air**. It also works with any standard Bluetooth heart-rate strap.
 
 > ⚠️ **Early development.** Milestone 1 (foundation) is done. Run recording is not available yet. See the [roadmap](docs/FEASIBILITY_REPORT.md#9-roadmap-milestones).
 
 ## Planned features
-- **Zone Coach**: spoken cues keep you in your chosen heart-rate zone, with smoothing and cooldowns so it doesn't nag.
+- **Zone coaching**: spoken cues keep you in your chosen heart-rate zone, with smoothing and cooldowns so it doesn't nag.
 - **Heart Rate Recovery Tracker**: measures how far your heart rate drops 1 and 2 minutes after a hard effort, and tracks it over time.
 - **GhostLap**: race your previous run on the same route, with updates in your earbuds every 500 m.
 

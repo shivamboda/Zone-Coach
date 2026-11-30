@@ -1,6 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
-import 'package:stride_companion/core/database/app_database.dart';
+import 'package:zone_coach/core/database/app_database.dart';
 
 /// A fresh in-memory database for each test — fast and isolated.
 AppDatabase newTestDatabase() => AppDatabase(

@@ -1,9 +1,9 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stride_companion/app/app.dart';
-import 'package:stride_companion/app/providers.dart';
-import 'package:stride_companion/core/database/app_database.dart';
+import 'package:zone_coach/app/app.dart';
+import 'package:zone_coach/app/providers.dart';
+import 'package:zone_coach/core/database/app_database.dart';
 
 import '../support/test_database.dart';
 
@@ -20,7 +20,7 @@ void main() {
           databaseProvider.overrideWithValue(db),
           clockProvider.overrideWithValue(() => DateTime(2026, 11, 26)),
         ],
-        child: const StrideApp(),
+        child: const ZoneCoachApp(),
       ),
     );
     await tester.pumpAndSettle();

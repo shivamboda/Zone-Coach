@@ -6,14 +6,14 @@ import '../core/design_system/app_theme.dart';
 import 'providers.dart';
 import 'router.dart';
 
-class StrideApp extends ConsumerStatefulWidget {
-  const StrideApp({super.key});
+class ZoneCoachApp extends ConsumerStatefulWidget {
+  const ZoneCoachApp({super.key});
 
   @override
-  ConsumerState<StrideApp> createState() => _StrideAppState();
+  ConsumerState<ZoneCoachApp> createState() => _ZoneCoachAppState();
 }
 
-class _StrideAppState extends ConsumerState<StrideApp> {
+class _ZoneCoachAppState extends ConsumerState<ZoneCoachApp> {
   // Created once so navigation state survives theme changes.
   late final GoRouter _router = buildRouter();
 
@@ -27,7 +27,7 @@ class _StrideAppState extends ConsumerState<StrideApp> {
   Widget build(BuildContext context) {
     final mode = ref.watch(themeModeProvider).value ?? ThemeMode.system;
     return MaterialApp.router(
-      title: 'Stride Companion',
+      title: 'Zone Coach',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),

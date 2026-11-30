@@ -1,4 +1,4 @@
-package io.github.shivamboda.stride_companion
+package io.github.shivamboda.zone_coach
 
 import io.flutter.embedding.android.FlutterActivity
 

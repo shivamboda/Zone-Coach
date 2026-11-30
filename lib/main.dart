@@ -26,7 +26,7 @@ void main() {
     runApp(
       ProviderScope(
         overrides: [databaseProvider.overrideWithValue(db)],
-        child: const StrideApp(),
+        child: const ZoneCoachApp(),
       ),
     );
   }, (error, stack) => _log.severe('Uncaught error', error, stack));
