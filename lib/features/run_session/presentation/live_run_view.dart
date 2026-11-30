@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/design_system/components.dart';
+import '../../../core/design_system/fun_components.dart';
 import '../../../core/design_system/tokens.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../sensors/heart_rate/heart_rate_provider.dart';
@@ -8,7 +9,8 @@ import '../application/run_session_controller.dart';
 import '../domain/run_tracker.dart';
 import 'widgets/hr_badge.dart';
 
-/// The in-run screen: big, glanceable numbers, honest sensor status.
+/// The in-run screen: huge glanceable numbers, honest sensor status, and
+/// controls that are hard to trigger by accident.
 class LiveRunView extends StatelessWidget {
   const LiveRunView({required this.controller, super.key});
 
@@ -22,57 +24,134 @@ class LiveRunView extends StatelessWidget {
         final theme = Theme.of(context);
         final muted = theme.colorScheme.onSurfaceVariant;
         final paused = s.phase == RunPhase.paused;
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(
-              children: [
-                _StatusRow(state: s),
-                const Spacer(),
-                Text(
-                  paused
-                      ? 'PAUSED'
-                      : s.autoPaused
-                      ? 'AUTO-PAUSED'
-                      : 'TIME',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: paused || s.autoPaused ? AppColors.warning : muted,
-                  ),
-                ),
-                Semantics(
-                  label:
-                      'Moving time ${Fmt.duration(s.movingTime.inMilliseconds)}',
-                  excludeSemantics: true,
-                  child: Text(
-                    Fmt.duration(s.movingTime.inMilliseconds),
-                    style: theme.textTheme.displayLarge?.copyWith(fontSize: 80),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    StatTile(
-                      label: 'Distance',
-                      value: Fmt.km(s.distanceM),
-                      unit: 'km',
-                    ),
-                    StatTile(
-                      label: 'Pace',
-                      value: Fmt.pace(s.currentPace),
-                      unit: '/km',
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                _HeartRate(state: s),
-                const Spacer(),
-                _Controls(controller: controller, paused: paused),
+        final glow = paused || s.autoPaused
+            ? AppColors.warning
+            : theme.colorScheme.primary;
+        return DecoratedBox(
+          // One soft glow from the top, tinted by state: running vs paused.
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: const Alignment(0, -1.1),
+              radius: 1.1,
+              colors: [
+                glow.withValues(alpha: 0.16),
+                theme.scaffoldBackgroundColor.withValues(alpha: 0),
               ],
+            ),
+          ),
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                children: [
+                  _StatusRow(state: s),
+                  const Spacer(),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 250),
+                    child: Text(
+                      paused
+                          ? 'PAUSED'
+                          : s.autoPaused
+                          ? 'AUTO-PAUSED'
+                          : 'MOVING TIME',
+                      key: ValueKey('$paused${s.autoPaused}'),
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: paused || s.autoPaused
+                            ? AppColors.warning
+                            : muted,
+                      ),
+                    ),
+                  ),
+                  Semantics(
+                    label:
+                        'Moving time ${Fmt.duration(s.movingTime.inMilliseconds)}',
+                    excludeSemantics: true,
+                    child: FittedBox(
+                      child: Text(
+                        Fmt.duration(s.movingTime.inMilliseconds),
+                        style: theme.textTheme.displayLarge?.copyWith(
+                          fontSize: 96,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _BigStat(
+                          label: 'Distance',
+                          value: Fmt.km(s.distanceM),
+                          unit: 'km',
+                        ),
+                      ),
+                      Container(
+                        width: 1,
+                        height: 56,
+                        color: theme.colorScheme.outline,
+                      ),
+                      Expanded(
+                        child: _BigStat(
+                          label: 'Pace',
+                          value: Fmt.pace(s.currentPace),
+                          unit: '/km',
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                  _HeartRate(state: s),
+                  const Spacer(),
+                  _Controls(controller: controller, paused: paused),
+                ],
+              ),
             ),
           ),
         );
       },
+    );
+  }
+}
+
+class _BigStat extends StatelessWidget {
+  const _BigStat({required this.label, required this.value, this.unit});
+  final String label;
+  final String value;
+  final String? unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      label: '$label $value ${unit ?? ''}',
+      excludeSemantics: true,
+      child: Column(
+        children: [
+          Text(
+            label.toUpperCase(),
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          FittedBox(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: value, style: theme.textTheme.displayMedium),
+                  if (unit != null)
+                    TextSpan(
+                      text: ' $unit',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -84,19 +163,17 @@ class _StatusRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    final ok = Theme.of(context).colorScheme.primary;
     final (gpsLabel, gpsColor) = switch (state.gps) {
       GpsQuality.searching => ('GPS: SEARCHING', AppColors.warning),
-      GpsQuality.good => ('GPS: GOOD', Theme.of(context).colorScheme.primary),
+      GpsQuality.good => ('GPS: GOOD', ok),
       GpsQuality.weak => ('GPS: WEAK', AppColors.warning),
       GpsQuality.lost => ('GPS: LOST', AppColors.danger),
     };
     final (hrLabel, hrColor) = !state.hasSensor
         ? ('NO HR SENSOR', muted)
         : switch (state.sensor.status) {
-            SensorStatus.connected => (
-              'SENSOR: CONNECTED',
-              Theme.of(context).colorScheme.primary,
-            ),
+            SensorStatus.connected => ('SENSOR: CONNECTED', ok),
             SensorStatus.connecting => (
               'SENSOR: CONNECTING',
               AppColors.warning,
@@ -128,20 +205,18 @@ class _HeartRate extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     if (!state.hasSensor) return const SizedBox(height: 96);
-    final value = state.hrStale || state.hrBpm == null
-        ? '--'
-        : '${state.hrBpm}';
+    final live = !state.hrStale && state.hrBpm != null;
     return Column(
       children: [
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.favorite,
-              color: AppColors.danger.withValues(alpha: 0.9),
-            ),
+            PulsingHeart(bpm: live ? state.hrBpm : null, size: 36),
             const SizedBox(width: AppSpacing.sm),
-            Text(value, style: theme.textTheme.displayMedium),
+            Text(
+              live ? '${state.hrBpm}' : '--',
+              style: theme.textTheme.displayMedium,
+            ),
             Text(
               ' bpm',
               style: theme.textTheme.titleMedium?.copyWith(
@@ -175,50 +250,42 @@ class _Controls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Row(
       children: [
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: paused ? controller.resume : controller.pause,
-            icon: Icon(paused ? Icons.play_arrow : Icons.pause),
-            label: Text(paused ? 'Resume' : 'Pause'),
+        Semantics(
+          button: true,
+          label: paused ? 'Resume' : 'Pause',
+          child: Material(
+            color: paused
+                ? AppColors.volt
+                : theme.colorScheme.surfaceContainerHigh,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: paused ? controller.resume : controller.pause,
+              child: SizedBox.square(
+                dimension: 64,
+                child: Icon(
+                  paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                  size: 32,
+                  color: paused
+                      ? AppColors.onVolt
+                      : theme.colorScheme.onSurface,
+                ),
+              ),
+            ),
           ),
         ),
         const SizedBox(width: AppSpacing.md),
         Expanded(
-          child: FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.danger,
-              foregroundColor: Colors.white,
-              minimumSize: const Size.fromHeight(52),
-            ),
-            onPressed: () => _confirmStop(context),
-            icon: const Icon(Icons.stop),
-            label: const Text('Finish'),
+          child: HoldToConfirmButton(
+            label: 'Hold to finish',
+            icon: Icons.stop_rounded,
+            onConfirmed: controller.stop,
           ),
         ),
       ],
     );
-  }
-
-  Future<void> _confirmStop(BuildContext context) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Finish run?'),
-        content: const Text('Your run will be saved to this phone.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Keep running'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Finish'),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) await controller.stop();
   }
 }

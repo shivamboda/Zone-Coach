@@ -5,9 +5,13 @@ import 'package:flutter/material.dart';
 /// Screens never hard-code colours or paddings; they read these tokens (or the
 /// [ThemeData] built from them) so light and dark mode stay consistent.
 abstract final class AppColors {
-  // Brand accent: a calm, high-contrast green that reads well outdoors.
-  static const accentDark = Color(0xFF5EE6A8);
-  static const accentLight = Color(0xFF0B8A5A);
+  // Brand: an energetic "volt" lime, readable in sunlight. Used sparingly —
+  // one bright accent on calm neutrals looks premium; many look noisy.
+  static const volt = Color(0xFFC6F432);
+  static const onVolt = Color(0xFF0D0F12);
+  static const accentDark = volt;
+  // Volt is unreadable as text on white, so light mode uses a deep green.
+  static const accentLight = Color(0xFF3F7300);
 
   // Neutrals — dark theme.
   static const bgDark = Color(0xFF0D0F12);
@@ -53,7 +57,7 @@ abstract final class AppSpacing {
 }
 
 abstract final class AppRadii {
-  static const card = 20.0;
+  static const card = 24.0;
   static const chip = 12.0;
   static const button = 16.0;
 }

@@ -1,5 +1,10 @@
 # Development Log
 
+## 2026-11-30 — Voice quality and visual redesign
+**Voice:** the robotic sound came from Samsung's TTS engine (the phone default). The app now prefers Google's engine when installed and picks the best offline English voice (device region → UK → US). Network voices are never used. Settings → Voice lets you audition voices, switch engine and set speed. Not yet confirmed by ear on device.
+**Design:** a "volt" lime accent on calm dark neutrals, heavier display type, a Home hero with a 7-day bar chart and a "Ready to run?" card, a big breathing START button, a live screen with a pulse-synced heart, a state-tinted glow and hold-to-finish (pocket-safe), a summary with hero distance, stat cards and split bars (fastest highlighted), and history grouped by month. Checked by screenshot on the S24 (Home, Run).
+**Auto-pause:** off by default, opt-in at 30 s (D12).
+
 ## 2026-11-30 — Milestone 2: core run infrastructure (code complete, awaiting real-run test)
 **Done**
 - GPS: geolocator stream (1 Hz, best accuracy). Android foreground-service notification and iOS background location keep it running with the screen locked.

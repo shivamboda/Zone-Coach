@@ -52,7 +52,7 @@ void main() {
 
   testWidgets('starts on Home with an honest empty week', (tester) async {
     await pumpApp(tester);
-    expect(find.text('This week'), findsOneWidget);
+    expect(find.text('THIS WEEK'), findsOneWidget);
     expect(find.text('0.00 km', findRichText: true), findsOneWidget);
     expect(find.text('--:-- /km', findRichText: true), findsOneWidget);
   });
@@ -66,8 +66,8 @@ void main() {
 
     await tester.tap(find.text('Run').last);
     await tester.pumpAndSettle();
-    expect(find.text('Start run'), findsOneWidget);
-    expect(find.text('None selected'), findsOneWidget);
+    expect(find.text('START'), findsOneWidget);
+    expect(find.text('No heart-rate sensor'), findsOneWidget);
 
     await tester.tap(find.text('Recovery'));
     await tester.pumpAndSettle();
@@ -83,7 +83,7 @@ void main() {
   ) async {
     await insertRun(db, startedAt: DateTime(2026, 11, 24, 7));
     await pumpApp(tester);
-    expect(find.text('5.00 km', findRichText: true), findsNWidgets(2));
+    expect(find.text('5.00 km', findRichText: true), findsWidgets);
     expect(find.text('5:00 /km', findRichText: true), findsOneWidget);
 
     await tester.tap(find.text('History'));
@@ -97,18 +97,26 @@ void main() {
     await pumpApp(tester);
     await tester.tap(find.text('Run').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Start run'));
+    await tester.tap(find.text('START'));
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
-    expect(find.text('Finish'), findsOneWidget);
+    expect(find.text('Hold to finish'), findsOneWidget);
     expect(find.text('GPS: SEARCHING'), findsOneWidget);
     expect(find.text('NO HR SENSOR'), findsOneWidget);
 
-    await tester.tap(find.text('Finish'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Finish').last); // confirm dialog
-    // Saving runs through several database steps; let them complete.
+    // A tap must NOT finish the run (pocket protection)...
+    await tester.tap(find.text('Hold to finish'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Hold to finish'), findsOneWidget);
+    // ...holding for 1.2 s does.
+    final hold = await tester.startGesture(
+      tester.getCenter(find.text('Hold to finish')),
+    );
+    for (var i = 0; i < 16; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await hold.up();
     // Database transactions need real (not simulated) time to finish.
     for (var i = 0; i < 5; i++) {
       await tester.runAsync(

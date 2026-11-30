@@ -32,18 +32,25 @@ class StatTile extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
-          Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(text: value, style: theme.textTheme.displaySmall),
-                if (unit != null)
-                  TextSpan(
-                    text: ' $unit',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+          // Shrinks rather than wrapping when space is tight (e.g. "26:02 /km"
+          // in a third of the screen).
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: value, style: theme.textTheme.displaySmall),
+                  if (unit != null)
+                    TextSpan(
+                      text: ' $unit',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
+              maxLines: 1,
             ),
           ),
         ],

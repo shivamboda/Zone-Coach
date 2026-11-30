@@ -7,6 +7,7 @@ import '../../../core/design_system/components.dart';
 import '../../../core/design_system/tokens.dart';
 import '../../../core/utils/formatters.dart';
 import '../data/run_recorder.dart';
+import '../domain/run_analysis.dart';
 
 /// Details of one saved run. Used after finishing a run and from History.
 class RunSummaryView extends ConsumerWidget {
@@ -94,28 +95,46 @@ class _Body extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
         Text(
-          Fmt.shortDate(run.startedAt),
-          style: theme.textTheme.titleMedium?.copyWith(color: muted),
+          Fmt.shortDate(run.startedAt).toUpperCase(),
+          style: theme.textTheme.labelMedium?.copyWith(color: muted),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text('Run complete', style: theme.textTheme.headlineMedium),
+        const SizedBox(height: AppSpacing.md),
+        Semantics(
+          label: '${Fmt.km(run.distanceM)} kilometres',
+          excludeSemantics: true,
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: Fmt.km(run.distanceM),
+                  style: theme.textTheme.displayLarge?.copyWith(fontSize: 88),
+                ),
+                TextSpan(
+                  text: ' km',
+                  style: theme.textTheme.titleLarge?.copyWith(color: muted),
+                ),
+              ],
+            ),
+          ),
         ),
         const SizedBox(height: AppSpacing.md),
-        SectionCard(
-          child: Wrap(
-            spacing: AppSpacing.xl,
-            runSpacing: AppSpacing.lg,
-            children: [
-              StatTile(
-                label: 'Distance',
-                value: Fmt.km(run.distanceM),
-                unit: 'km',
-              ),
-              StatTile(label: 'Time', value: Fmt.duration(run.movingTimeMs)),
-              StatTile(label: 'Avg pace', value: Fmt.pace(pace), unit: '/km'),
-              if (run.avgHr != null)
-                StatTile(label: 'Avg HR', value: '${run.avgHr}', unit: 'bpm'),
-              if (run.maxHr != null)
-                StatTile(label: 'Max HR', value: '${run.maxHr}', unit: 'bpm'),
-            ],
-          ),
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: AppSpacing.sm,
+          crossAxisSpacing: AppSpacing.sm,
+          childAspectRatio: 2.1,
+          children: [
+            _StatCard(label: 'Time', value: Fmt.duration(run.movingTimeMs)),
+            _StatCard(label: 'Avg pace', value: Fmt.pace(pace), unit: '/km'),
+            if (run.avgHr != null)
+              _StatCard(label: 'Avg HR', value: '${run.avgHr}', unit: 'bpm'),
+            if (run.maxHr != null)
+              _StatCard(label: 'Max HR', value: '${run.maxHr}', unit: 'bpm'),
+          ],
         ),
         if (run.hrSource == HrSourceKind.simulated) ...[
           const SizedBox(height: AppSpacing.sm),
@@ -128,27 +147,7 @@ class _Body extends StatelessWidget {
           const SizedBox(height: AppSpacing.md),
           SectionCard(
             title: 'Splits',
-            child: Column(
-              children: [
-                for (final s in details.splits)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.xs,
-                    ),
-                    child: Row(
-                      children: [
-                        SizedBox(width: 56, child: Text('km ${s.index}')),
-                        Expanded(
-                          child: Text(
-                            Fmt.duration(s.duration.inMilliseconds),
-                            style: theme.textTheme.titleMedium,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
+            child: _SplitBars(splits: details.splits),
           ),
         ],
         const SizedBox(height: AppSpacing.md),
@@ -189,4 +188,94 @@ class _Body extends StatelessWidget {
 
   static String _secs(Duration? d) =>
       d == null ? '—' : '${(d.inMilliseconds / 1000).toStringAsFixed(1)} s';
+}
+
+class _StatCard extends StatelessWidget {
+  const _StatCard({required this.label, required this.value, this.unit});
+  final String label;
+  final String value;
+  final String? unit;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: FittedBox(
+          child: StatTile(label: label, value: value, unit: unit),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Each kilometre as a bar: longer = faster. The fastest is highlighted.
+class _SplitBars extends StatelessWidget {
+  const _SplitBars({required this.splits});
+  final List<StoredSplit> splits;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final times = splits.map((s) => s.duration.inMilliseconds).toList();
+    final fastest = times.reduce((a, b) => a < b ? a : b);
+    final slowest = times.reduce((a, b) => a > b ? a : b);
+    return Column(
+      children: [
+        for (final s in splits)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 44,
+                  child: Text(
+                    'km ${s.index}',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (_, c) {
+                      final ms = s.duration.inMilliseconds;
+                      // Fastest = full width, slowest = 45 %.
+                      final f = slowest == fastest
+                          ? 1.0
+                          : 1 - 0.55 * (ms - fastest) / (slowest - fastest);
+                      final isBest = ms == fastest && splits.length > 1;
+                      return Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          width: c.maxWidth * f,
+                          height: 28,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                          ),
+                          alignment: Alignment.centerLeft,
+                          decoration: BoxDecoration(
+                            color: isBest
+                                ? AppColors.volt
+                                : theme.colorScheme.surfaceContainerHigh,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            Fmt.duration(ms) + (isBest ? '  FASTEST' : ''),
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: isBest ? AppColors.onVolt : null,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
 }

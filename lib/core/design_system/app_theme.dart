@@ -27,7 +27,7 @@ abstract final class AppTheme {
     final scheme = ColorScheme(
       brightness: brightness,
       primary: accent,
-      onPrimary: isDark ? AppColors.bgDark : Colors.white,
+      onPrimary: isDark ? AppColors.onVolt : Colors.white,
       secondary: accent,
       onSecondary: isDark ? AppColors.bgDark : Colors.white,
       error: AppColors.danger,
@@ -69,15 +69,18 @@ abstract final class AppTheme {
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadii.card),
-          side: BorderSide(color: outline),
+          // Dark mode: filled cards, no outline (cleaner). Light: hairline.
+          side: isDark ? BorderSide.none : BorderSide(color: outline),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: surface,
-        indicatorColor: accent.withValues(alpha: 0.18),
+        indicatorColor: accent.withValues(alpha: isDark ? 0.2 : 0.14),
         surfaceTintColor: Colors.transparent,
         height: 68,
-        labelTextStyle: WidgetStatePropertyAll(textTheme.labelMedium),
+        labelTextStyle: WidgetStatePropertyAll(
+          textTheme.labelMedium?.copyWith(letterSpacing: 0.2, fontSize: 12),
+        ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
@@ -113,26 +116,28 @@ abstract final class AppTheme {
         .copyWith(
           displayLarge: base.displayLarge?.copyWith(
             fontSize: 64,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -1.5,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -2.5,
+            height: 1.0,
             fontFeatures: tabular,
           ),
           displayMedium: base.displayMedium?.copyWith(
             fontSize: 44,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -1,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -1.5,
+            height: 1.05,
             fontFeatures: tabular,
           ),
           displaySmall: base.displaySmall?.copyWith(
-            fontSize: 32,
-            fontWeight: FontWeight.w600,
-            letterSpacing: -0.5,
+            fontSize: 30,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.8,
             fontFeatures: tabular,
           ),
           headlineMedium: base.headlineMedium?.copyWith(
-            fontSize: 28,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.5,
+            fontSize: 30,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.8,
           ),
           titleLarge: base.titleLarge?.copyWith(
             fontSize: 22,
@@ -149,9 +154,9 @@ abstract final class AppTheme {
             fontWeight: FontWeight.w600,
           ),
           labelMedium: base.labelMedium?.copyWith(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.2,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.0,
           ),
         )
         .apply(bodyColor: text, displayColor: text);

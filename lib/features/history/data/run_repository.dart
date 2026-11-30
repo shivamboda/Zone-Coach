@@ -9,7 +9,11 @@ class WeeklySummary {
     required this.distanceM,
     required this.runCount,
     required this.movingTimeMs,
+    this.dailyDistanceM = const [0, 0, 0, 0, 0, 0, 0],
   });
+
+  /// Distance per day, Monday first (7 entries).
+  final List<double> dailyDistanceM;
 
   final double distanceM;
   final int runCount;
@@ -54,7 +58,7 @@ class RunRepository {
             r.startedAt.isBiggerOrEqualValue(start) &
             r.startedAt.isSmallerThanValue(end),
       );
-    return q.watch().map(summarise);
+    return q.watch().map((runs) => summarise(runs, weekStart: start));
   }
 
   /// Monday 00:00 local time of the week containing [d].
@@ -63,17 +67,23 @@ class RunRepository {
     return day.subtract(Duration(days: d.weekday - DateTime.monday));
   }
 
-  static WeeklySummary summarise(List<Run> runs) {
+  static WeeklySummary summarise(List<Run> runs, {DateTime? weekStart}) {
     var distance = 0.0;
     var moving = 0;
+    final daily = List<double>.filled(7, 0);
     for (final r in runs) {
       distance += r.distanceM;
       moving += r.movingTimeMs;
+      if (weekStart != null) {
+        final day = r.startedAt.difference(weekStart).inDays;
+        if (day >= 0 && day < 7) daily[day] += r.distanceM;
+      }
     }
     return WeeklySummary(
       distanceM: distance,
       runCount: runs.length,
       movingTimeMs: moving,
+      dailyDistanceM: daily,
     );
   }
 }

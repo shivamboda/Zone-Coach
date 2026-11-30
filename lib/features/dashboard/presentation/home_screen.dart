@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/design_system/components.dart';
+import '../../../core/design_system/fun_components.dart';
 import '../../../core/design_system/tokens.dart';
 import '../../../core/utils/formatters.dart';
 import '../../history/presentation/run_list_tile.dart';
@@ -12,71 +13,216 @@ import '../../run_session/presentation/widgets/unfinished_run_banner.dart';
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
+  static String _greeting(DateTime now) => now.hour < 12
+      ? 'Good morning'
+      : now.hour < 18
+      ? 'Good afternoon'
+      : 'Good evening';
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final now = ref.watch(clockProvider)();
     final week = ref.watch(weeklySummaryProvider);
     final recent = ref.watch(recentRunsProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('This week'),
-        actions: [
-          IconButton(
-            tooltip: 'Settings',
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () => context.push('/settings'),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.md,
+            AppSpacing.md,
+            AppSpacing.xl,
           ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        children: [
-          const UnfinishedRunBanner(),
-          SectionCard(
-            child: week.when(
-              loading: () => const SizedBox(
-                height: 72,
-                child: Center(child: CircularProgressIndicator()),
-              ),
-              error: (e, _) => Text('Could not load: $e'),
-              data: (s) => Wrap(
-                spacing: AppSpacing.xl,
-                runSpacing: AppSpacing.md,
-                children: [
-                  StatTile(
-                    label: 'Distance',
-                    value: Fmt.km(s.distanceM),
-                    unit: 'km',
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        Fmt.shortDate(now).toUpperCase(),
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: muted,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        _greeting(now),
+                        style: theme.textTheme.headlineMedium,
+                      ),
+                    ],
                   ),
-                  StatTile(label: 'Runs', value: '${s.runCount}'),
-                  StatTile(
-                    label: 'Avg pace',
-                    value: Fmt.pace(s.avgPaceSecPerKm),
-                    unit: '/km',
+                ),
+                IconButton(
+                  style: IconButton.styleFrom(
+                    backgroundColor: theme.colorScheme.surfaceContainerHigh,
                   ),
-                ],
+                  tooltip: 'Settings',
+                  icon: const Icon(Icons.settings_outlined),
+                  onPressed: () => context.push('/settings'),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            const UnfinishedRunBanner(),
+            SectionCard(
+              child: week.when(
+                loading: () => const SizedBox(
+                  height: 180,
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+                error: (e, _) => Text('Could not load: $e'),
+                data: (s) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'THIS WEEK',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: muted,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Semantics(
+                      label: '${Fmt.km(s.distanceM)} kilometres this week',
+                      excludeSemantics: true,
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: Fmt.km(s.distanceM),
+                              style: theme.textTheme.displayLarge,
+                            ),
+                            TextSpan(
+                              text: ' km',
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                color: muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    WeekBars(
+                      values: s.dailyDistanceM,
+                      todayIndex: now.weekday - 1,
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: StatTile(
+                            label: 'Runs',
+                            value: '${s.runCount}',
+                          ),
+                        ),
+                        Expanded(
+                          child: StatTile(
+                            label: 'Time',
+                            value: Fmt.duration(s.movingTimeMs),
+                          ),
+                        ),
+                        Expanded(
+                          child: StatTile(
+                            label: 'Avg pace',
+                            value: Fmt.pace(s.avgPaceSecPerKm),
+                            unit: '/km',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          SectionCard(
-            title: 'Recent runs',
-            child: recent.when(
+            const SizedBox(height: AppSpacing.md),
+            _StartRunCard(onTap: () => context.go('/run')),
+            const SizedBox(height: AppSpacing.lg),
+            Text('Recent runs', style: theme.textTheme.titleLarge),
+            const SizedBox(height: AppSpacing.sm),
+            recent.when(
               loading: () => const LinearProgressIndicator(),
               error: (e, _) => Text('Could not load: $e'),
               data: (runs) => runs.isEmpty
-                  ? Text(
-                      'No runs yet. Head to the Run tab to record your first.',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.md,
+                      ),
+                      child: Text(
+                        'No runs yet. Your first one will show up here.',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: muted,
+                        ),
                       ),
                     )
                   : Column(
                       children: [for (final r in runs) RunListTile(run: r)],
                     ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The one loud element on Home: a volt card that says "go run".
+class _StartRunCard extends StatelessWidget {
+  const _StartRunCard({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: AppColors.volt,
+      borderRadius: BorderRadius.circular(AppRadii.card),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Ready to run?',
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        color: AppColors.onVolt,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Live heart rate and voice cues in your earbuds.',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: AppColors.onVolt.withValues(alpha: 0.75),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                width: 56,
+                height: 56,
+                decoration: const BoxDecoration(
+                  color: AppColors.onVolt,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.arrow_forward_rounded,
+                  color: AppColors.volt,
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

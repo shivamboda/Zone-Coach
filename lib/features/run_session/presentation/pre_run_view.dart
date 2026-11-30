@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/providers.dart';
-import '../../../core/design_system/components.dart';
+import '../../../core/design_system/fun_components.dart';
 import '../../../core/design_system/tokens.dart';
 import '../application/run_session_controller.dart';
 import 'widgets/unfinished_run_banner.dart';
@@ -19,83 +19,50 @@ class PreRunView extends ConsumerWidget {
     final sensor = ref.watch(savedSensorProvider).value;
     final voiceOn = ref.watch(voiceEnabledProvider).value ?? true;
 
+    final muted = theme.colorScheme.onSurfaceVariant;
+
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
         const UnfinishedRunBanner(),
-        SectionCard(
-          title: 'Heart-rate sensor',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    sensor == null ? Icons.favorite_border : Icons.favorite,
-                    color: sensor == null
-                        ? theme.colorScheme.onSurfaceVariant
-                        : theme.colorScheme.primary,
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Text(
-                      sensor?.name ?? 'None selected',
-                      style: theme.textTheme.titleMedium,
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => context.push('/sensors'),
-                    child: Text(sensor == null ? 'Choose' : 'Change'),
-                  ),
-                ],
-              ),
-              if (sensor == null) ...[
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'You can run without one; distance and pace still work.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        SectionCard(
-          child: Row(
-            children: [
-              const Icon(Icons.headphones),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Text('Voice cues', style: theme.textTheme.titleMedium),
-              ),
-              Switch(
-                value: voiceOn,
-                onChanged: (v) =>
-                    ref.read(settingsRepositoryProvider).setVoiceEnabled(v),
-              ),
-            ],
+        const SizedBox(height: AppSpacing.lg),
+        Center(
+          child: StartButton(
+            busy: starting,
+            onPressed: () => _start(context, ref),
           ),
         ),
         const SizedBox(height: AppSpacing.xl),
-        FilledButton.icon(
-          onPressed: starting ? null : () => _start(context, ref),
-          icon: starting
-              ? const SizedBox.square(
-                  dimension: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.play_arrow),
-          label: Text(starting ? 'Starting…' : 'Start run'),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Text(
-          'Recording continues with your screen locked. Android shows a '
-          '"recording" notification while a run is in progress.',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+        _SetupTile(
+          icon: sensor == null
+              ? Icons.favorite_border_rounded
+              : Icons.favorite_rounded,
+          iconColor: sensor == null ? muted : AppColors.danger,
+          title: sensor?.name ?? 'No heart-rate sensor',
+          subtitle: sensor == null
+              ? 'Distance and pace still work without one'
+              : 'Connects when you start',
+          trailing: TextButton(
+            onPressed: () => context.push('/sensors'),
+            child: Text(sensor == null ? 'Choose' : 'Change'),
           ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        _SetupTile(
+          icon: voiceOn ? Icons.headphones_rounded : Icons.headset_off_rounded,
+          iconColor: voiceOn ? theme.colorScheme.primary : muted,
+          title: 'Voice cues',
+          subtitle: voiceOn ? 'Splits and alerts in your earbuds' : 'Off',
+          trailing: Switch(
+            value: voiceOn,
+            onChanged: (v) =>
+                ref.read(settingsRepositoryProvider).setVoiceEnabled(v),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Text(
+          'Keeps recording with your screen locked.',
+          style: theme.textTheme.bodyMedium?.copyWith(color: muted),
           textAlign: TextAlign.center,
         ),
       ],
@@ -146,6 +113,56 @@ class PreRunView extends ConsumerWidget {
             child: Text(action),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SetupTile extends StatelessWidget {
+  const _SetupTile({
+    required this.icon,
+    required this.iconColor,
+    required this.title,
+    required this.subtitle,
+    required this.trailing,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final String title;
+  final String subtitle;
+  final Widget trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm + 4,
+        ),
+        child: Row(
+          children: [
+            IconTile(icon: icon, color: iconColor),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: theme.textTheme.titleMedium),
+                  Text(
+                    subtitle,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            trailing,
+          ],
+        ),
       ),
     );
   }
