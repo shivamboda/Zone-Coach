@@ -49,13 +49,7 @@ class NaturalVoiceOutput implements VoiceOutput {
 
   Future<void> _init() async {
     try {
-      final manifest = await AssetManifest.loadFromAssetBundle(_bundle);
-      final prefix = 'assets/voice/$voice/';
-      _available = manifest
-          .listAssets()
-          .where((a) => a.startsWith(prefix) && a.endsWith('.mp3'))
-          .map((a) => a.substring(prefix.length, a.length - 4))
-          .toSet();
+      _available = await availableClips(_bundle, voice);
       _session = await AudioSession.instance;
       await _session!.configure(
         const AudioSessionConfiguration(
@@ -78,6 +72,20 @@ class NaturalVoiceOutput implements VoiceOutput {
       _available = const {};
     }
     await _fallback.init();
+  }
+
+  /// Clip keys bundled for [voice] (from the app's asset manifest).
+  static Future<Set<String>> availableClips(
+    AssetBundle bundle,
+    String voice,
+  ) async {
+    final manifest = await AssetManifest.loadFromAssetBundle(bundle);
+    final prefix = 'assets/voice/$voice/';
+    return manifest
+        .listAssets()
+        .where((a) => a.startsWith(prefix) && a.endsWith('.mp3'))
+        .map((a) => a.substring(prefix.length, a.length - 4))
+        .toSet();
   }
 
   /// True if every clip exists, so the sentence can play naturally.
