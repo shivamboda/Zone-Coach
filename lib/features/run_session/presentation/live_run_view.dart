@@ -125,6 +125,7 @@ class LiveRunView extends StatelessWidget {
                       currentZone: s.currentZone,
                       targetZone: s.targetZone,
                       status: s.zoneStatus,
+                      zones: s.zones,
                     ),
                   ],
                   const Spacer(),

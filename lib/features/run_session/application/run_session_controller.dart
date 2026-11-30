@@ -56,6 +56,7 @@ class LiveRunState {
     this.targetZone,
     this.currentZone,
     this.zoneStatus = ZoneStatus.unknown,
+    this.zones,
     this.recovery,
     this.ghost,
   });
@@ -83,6 +84,9 @@ class LiveRunState {
   /// Zone of the current (smoothed) heart rate, 0–5, or null if unknown.
   final int? currentZone;
   final ZoneStatus zoneStatus;
+
+  /// The runner's zones (for showing bpm ranges), or null if not set up.
+  final HrZones? zones;
 
   /// The recovery test in progress, if any.
   final RecoveryLive? recovery;
@@ -802,6 +806,7 @@ class RunSessionController {
       zoneStatus: stale
           ? ZoneStatus.unknown
           : (_coach?.status ?? ZoneStatus.unknown),
+      zones: _zones,
       ghost: _ghostLabel == null
           ? null
           : GhostLive(
