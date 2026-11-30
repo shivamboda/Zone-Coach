@@ -1,0 +1,7 @@
+# Store text files with LF line endings in the repository so Windows and
+# CI (Linux/macOS) see identical files.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.png binary
+*.jpg binary
+*.jar binary
