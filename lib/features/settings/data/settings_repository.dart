@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' show ThemeMode;
 
 import '../../../core/database/app_database.dart';
+import '../../zone_coach/domain/hr_zones.dart';
 
 /// The heart-rate sensor the user picked.
 class SavedSensor {
@@ -12,6 +13,26 @@ class SavedSensor {
   final String id;
   final String name;
   bool get isSimulated => id == simulatedId;
+}
+
+/// Zone Coach setup.
+class ZoneSettings {
+  const ZoneSettings({this.age, this.measuredMaxHr, this.targetZone = 2});
+
+  final int? age;
+
+  /// A max HR the user measured (or knows); beats the age estimate.
+  final int? measuredMaxHr;
+
+  /// 1–5, or 0 when Zone Coach is off.
+  final int targetZone;
+
+  /// Zones to use, or null until age or max HR is known.
+  HrZones? get zones => measuredMaxHr != null
+      ? HrZones(measuredMaxHr!)
+      : (age != null ? HrZones.fromAge(age!) : null);
+
+  bool get coachOn => targetZone >= 1 && zones != null;
 }
 
 /// Persists user preferences in the local database (key/value table).
@@ -88,4 +109,29 @@ class SettingsRepository {
       _watch(_autoPauseKey).map((v) => v == 'true');
   Future<bool> getAutoPause() async => await _get(_autoPauseKey) == 'true';
   Future<void> setAutoPause(bool on) => _set(_autoPauseKey, '$on');
+
+  // ---- Zone Coach ----
+  static const _ageKey = 'zone_age';
+  static const _maxHrKey = 'zone_max_hr';
+  static const _targetZoneKey = 'zone_target';
+
+  Future<ZoneSettings> _readZones() async => ZoneSettings(
+    age: int.tryParse(await _get(_ageKey) ?? ''),
+    measuredMaxHr: int.tryParse(await _get(_maxHrKey) ?? ''),
+    targetZone: int.tryParse(await _get(_targetZoneKey) ?? '') ?? 2,
+  );
+
+  Future<ZoneSettings> getZoneSettings() => _readZones();
+
+  /// Re-reads all zone keys whenever any setting changes.
+  Stream<ZoneSettings> watchZoneSettings() =>
+      _db.select(_db.appSettings).watch().asyncMap((_) => _readZones());
+
+  Future<void> setAge(int? age) =>
+      age == null ? _remove(_ageKey) : _set(_ageKey, '$age');
+  Future<void> setMeasuredMaxHr(int? bpm) =>
+      bpm == null ? _remove(_maxHrKey) : _set(_maxHrKey, '$bpm');
+
+  /// 0 turns Zone Coach off.
+  Future<void> setTargetZone(int zone) => _set(_targetZoneKey, '$zone');
 }

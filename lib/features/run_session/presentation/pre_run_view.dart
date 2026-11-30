@@ -7,6 +7,7 @@ import '../../../core/design_system/fun_components.dart';
 import '../../../core/design_system/tokens.dart';
 import '../application/run_session_controller.dart';
 import 'widgets/unfinished_run_banner.dart';
+import '../../zone_coach/presentation/zones_screen.dart' show zoneSummary;
 
 class PreRunView extends ConsumerWidget {
   const PreRunView({required this.starting, super.key});
@@ -47,6 +48,8 @@ class PreRunView extends ConsumerWidget {
             child: Text(sensor == null ? 'Choose' : 'Change'),
           ),
         ),
+        const SizedBox(height: AppSpacing.sm),
+        _ZoneCoachTile(hasSensor: sensor != null),
         const SizedBox(height: AppSpacing.sm),
         _SetupTile(
           icon: voiceOn ? Icons.headphones_rounded : Icons.headset_off_rounded,
@@ -161,6 +164,89 @@ class _SetupTile extends StatelessWidget {
               ),
             ),
             trailing,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Choose the Zone Coach target zone (or off) right before running.
+class _ZoneCoachTile extends ConsumerWidget {
+  const _ZoneCoachTile({required this.hasSensor});
+  final bool hasSensor;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final s = ref.watch(zoneSettingsProvider).value;
+    final zones = s?.zones;
+    final target = s?.targetZone ?? 2;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                IconTile(
+                  icon: Icons.track_changes_rounded,
+                  color: zones != null && target > 0
+                      ? AppColors.zones[target - 1]
+                      : muted,
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Zone Coach', style: theme.textTheme.titleMedium),
+                      Text(
+                        !hasSensor
+                            ? 'Needs a heart-rate sensor'
+                            : (s == null ? '…' : zoneSummary(s)),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => context.push('/zones'),
+                  child: Text(zones == null ? 'Set up' : 'Zones'),
+                ),
+              ],
+            ),
+            if (zones != null && hasSensor) ...[
+              const SizedBox(height: AppSpacing.md),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  ChoiceChip(
+                    label: const Text('Off'),
+                    selected: target == 0,
+                    onSelected: (_) =>
+                        ref.read(settingsRepositoryProvider).setTargetZone(0),
+                  ),
+                  for (var z = 1; z <= 5; z++)
+                    ChoiceChip(
+                      label: Text('Zone $z'),
+                      selected: target == z,
+                      selectedColor: AppColors.zones[z - 1],
+                      labelStyle: target == z
+                          ? const TextStyle(color: AppColors.onVolt)
+                          : null,
+                      onSelected: (_) =>
+                          ref.read(settingsRepositoryProvider).setTargetZone(z),
+                    ),
+                ],
+              ),
+            ],
           ],
         ),
       ),

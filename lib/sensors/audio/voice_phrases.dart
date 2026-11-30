@@ -37,7 +37,21 @@ abstract final class VoicePhrases {
     'resumed': 'Resumed.',
     'run_finished': 'Run finished.',
     'sample': 'This is how Zone Coach will sound on your run.',
+    // Zone Coach
+    'zone_above': 'Above your zone. Ease off a little.',
+    'zone_still_above':
+        'Still above your zone. Slow down and relax your '
+        'breathing.',
+    'zone_below': 'Below your zone. Pick it up a little.',
+    'zone_still_below': 'Still below your zone. Push a little harder.',
   };
+
+  static String zoneBackKey(int zone) => 'zone_back_$zone';
+  static String zoneTargetKey(int zone) => 'zone_target_$zone';
+  static String zoneStreakKey(int minutes) => 'zone_streak_$minutes';
+
+  /// Praise is given every 5 minutes, up to an hour.
+  static const streakMinutes = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60];
 
   // ---- keys ----
   static String kmKey(int n) => 'km_$n';
@@ -51,6 +65,14 @@ abstract final class VoicePhrases {
   /// Every clip key → the exact text the voice model should say.
   static Map<String, String> catalogue() {
     final c = <String, String>{...fixed};
+    for (var z = 1; z <= 5; z++) {
+      c[zoneBackKey(z)] = 'Back in zone ${words(z)}. Keep it steady.';
+      c[zoneTargetKey(z)] = 'Zone coach is on. Target, zone ${words(z)}.';
+    }
+    for (final m in streakMinutes) {
+      c[zoneStreakKey(m)] =
+          'Great work. ${_cap(words(m))} minutes in your target zone.';
+    }
     for (var n = 1; n <= maxKm; n++) {
       c[kmKey(n)] = '${_cap(words(n))} ${n == 1 ? 'kilometre' : 'kilometres'}.';
     }

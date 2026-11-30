@@ -114,6 +114,9 @@ final runSessionProvider = Provider<RunSessionController>((ref) {
 final savedSensorProvider = StreamProvider(
   (ref) => ref.watch(settingsRepositoryProvider).watchSensor(),
 );
+final zoneSettingsProvider = StreamProvider(
+  (ref) => ref.watch(settingsRepositoryProvider).watchZoneSettings(),
+);
 final autoPauseProvider = StreamProvider(
   (ref) => ref.watch(settingsRepositoryProvider).watchAutoPause(),
 );

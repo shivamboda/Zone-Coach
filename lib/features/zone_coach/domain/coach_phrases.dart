@@ -1,0 +1,30 @@
+import '../../../sensors/audio/voice_phrases.dart';
+import 'zone_coach.dart';
+
+/// What Zone Coach says, as natural-voice clips plus fallback text.
+abstract final class CoachPhrases {
+  static Utterance _fixed(String key) =>
+      Utterance(VoicePhrases.fixed[key]!, [key]);
+
+  static Utterance start(int targetZone) => Utterance(
+    'Zone coach is on. Target, zone $targetZone.',
+    [VoicePhrases.zoneTargetKey(targetZone)],
+  );
+
+  static Utterance forEvent(CoachEvent e) => switch (e) {
+    AboveZone(repeat: false) => _fixed('zone_above'),
+    AboveZone(repeat: true) => _fixed('zone_still_above'),
+    BelowZone(repeat: false) => _fixed('zone_below'),
+    BelowZone(repeat: true) => _fixed('zone_still_below'),
+    BackInZone(:final zone) => Utterance(
+      'Back in zone $zone. Keep it steady.',
+      [VoicePhrases.zoneBackKey(zone)],
+    ),
+    InZoneStreak(:final minutes) => Utterance(
+      'Great work. $minutes minutes in your target zone.',
+      VoicePhrases.streakMinutes.contains(minutes)
+          ? [VoicePhrases.zoneStreakKey(minutes)]
+          : const [],
+    ),
+  };
+}

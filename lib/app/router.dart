@@ -9,6 +9,7 @@ import '../features/run_session/presentation/run_screen.dart';
 import '../features/run_session/presentation/run_summary_view.dart';
 import '../features/run_session/presentation/sensor_picker_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
+import '../features/zone_coach/presentation/zones_screen.dart';
 
 /// App navigation: five bottom tabs, each keeping its own scroll/navigation
 /// state (StatefulShellRoute), plus full-screen routes such as Settings.
@@ -26,6 +27,7 @@ GoRouter buildRouter() => GoRouter(
       ],
     ),
     GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
+    GoRoute(path: '/zones', builder: (_, _) => const ZonesScreen()),
     GoRoute(path: '/sensors', builder: (_, _) => const SensorPickerScreen()),
     GoRoute(
       path: '/runs/:id',

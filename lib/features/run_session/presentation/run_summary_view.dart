@@ -8,6 +8,7 @@ import '../../../core/design_system/tokens.dart';
 import '../../../core/utils/formatters.dart';
 import '../data/run_recorder.dart';
 import '../domain/run_analysis.dart';
+import '../../zone_coach/domain/hr_zones.dart';
 
 /// Details of one saved run. Used after finishing a run and from History.
 class RunSummaryView extends ConsumerWidget {
@@ -36,6 +37,7 @@ class RunSummaryView extends ConsumerWidget {
             )
           : _Body(
               details: d,
+              zones: ref.watch(zoneSettingsProvider).value?.zones,
               onDone: onDone,
               onDelete: () => _delete(context, ref),
             ),
@@ -74,9 +76,11 @@ class _Body extends StatelessWidget {
     required this.details,
     required this.onDone,
     required this.onDelete,
+    this.zones,
   });
 
   final RunDetails details;
+  final HrZones? zones;
   final VoidCallback onDone;
   final VoidCallback onDelete;
 
@@ -148,6 +152,13 @@ class _Body extends StatelessWidget {
           SectionCard(
             title: 'Splits',
             child: _SplitBars(splits: details.splits),
+          ),
+        ],
+        if (zones != null && details.hrSamples.length > 1) ...[
+          const SizedBox(height: AppSpacing.md),
+          SectionCard(
+            title: 'Time in zones',
+            child: _ZoneTimes(times: timeInZones(details.hrSamples, zones!)),
           ),
         ],
         const SizedBox(height: AppSpacing.md),
@@ -270,6 +281,61 @@ class _SplitBars extends StatelessWidget {
                         ),
                       );
                     },
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Horizontal bars of minutes spent in each zone, longest = full width.
+class _ZoneTimes extends StatelessWidget {
+  const _ZoneTimes({required this.times});
+  final List<Duration> times;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final longest = times
+        .skip(1)
+        .fold<int>(0, (m, d) => d.inSeconds > m ? d.inSeconds : m);
+    return Column(
+      children: [
+        for (var z = 5; z >= 1; z--)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 44,
+                  child: Text('Z$z', style: theme.textTheme.labelLarge),
+                ),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (_, c) => Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        width: longest == 0
+                            ? 0
+                            : (c.maxWidth - 60) * times[z].inSeconds / longest,
+                        height: 20,
+                        decoration: BoxDecoration(
+                          color: AppColors.zones[z - 1],
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 56,
+                  child: Text(
+                    Fmt.duration(times[z].inMilliseconds),
+                    textAlign: TextAlign.end,
+                    style: theme.textTheme.bodyMedium,
                   ),
                 ),
               ],

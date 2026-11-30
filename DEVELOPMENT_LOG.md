@@ -1,5 +1,16 @@
 # Development Log
 
+## 2026-11-30 — Milestone 3: Zone Coach (code complete, awaiting run test)
+**Done**
+- Zones: 5 zones as % of max HR. Max from a measured value, or the Tanaka estimate from age (labelled "estimated").
+- Coaching engine: time-weighted smoothing (5 s), ±3 bpm hysteresis, 15 s dwell before speaking, reminders at most once a minute, no "pick it up" in the first 3 min, praise every 5 min in zone, and silence on stale data. 14 unit tests.
+- Natural-voice clips for all coach phrases (26 new).
+- UI: zones setup screen (age / max HR, zone table), target-zone chips on the Run screen, a live zone bar with the target outlined, a screen glow in the current zone's colour, and time-in-zones on the run summary.
+- 100 automated tests pass.
+
+**Not yet verified on device:** cue timing and wording on a real run.
+**Later:** cadence-lock detection (the Air sometimes reads step rate), heart-rate-reserve (Karvonen) zones.
+
 ## 2026-11-30 — Voice quality and visual redesign
 **Voice:** the robotic sound came from Samsung's TTS engine (the phone default). The app now prefers Google's engine when installed and picks the best offline English voice (device region → UK → US). Network voices are never used. Settings → Voice lets you audition voices, switch engine and set speed. Not yet confirmed by ear on device.
 **Design:** a "volt" lime accent on calm dark neutrals, heavier display type, a Home hero with a 7-day bar chart and a "Ready to run?" card, a big breathing START button, a live screen with a pulse-synced heart, a state-tinted glow and hold-to-finish (pocket-safe), a summary with hero distance, stat cards and split bars (fastest highlighted), and history grouped by month. Checked by screenshot on the S24 (Home, Run).

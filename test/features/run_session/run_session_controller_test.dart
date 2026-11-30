@@ -242,6 +242,45 @@ void main() {
     expect(c.state.value.phase, RunPhase.idle);
   });
 
+  test(
+    'Zone Coach: announces target, then "ease off" when above zone',
+    () async {
+      await settings.setAge(30); // max 187 → zone 2 = 112–130 bpm
+      await settings.setTargetZone(2);
+      c = build();
+      await c.start();
+      for (var i = 1; i <= 30; i++) {
+        await second(i, bpm: 125);
+      }
+      expect(c.state.value.targetZone, 2);
+      expect(c.state.value.currentZone, 2);
+      for (var i = 31; i <= 70; i++) {
+        await second(i, bpm: 160);
+      }
+      await pumpEventQueue();
+      expect(voice.spoken, contains('Zone coach is on. Target, zone 2.'));
+      expect(voice.spoken, contains('Above your zone. Ease off a little.'));
+      expect(voice.clipsPlayed, anyElement(equals(['zone_above'])));
+      expect(c.state.value.currentZone, 4);
+    },
+  );
+
+  test('Zone Coach stays silent when turned off', () async {
+    await settings.setAge(30);
+    await settings.setTargetZone(0);
+    c = build();
+    await c.start();
+    for (var i = 1; i <= 60; i++) {
+      await second(i, bpm: 170);
+    }
+    await pumpEventQueue();
+    expect(voice.spoken.where((s) => s.contains('zone')), isEmpty);
+    expect(c.state.value.targetZone, isNull);
+    // Zones are still known, so the current zone is still shown
+    // (170 bpm ≥ 168 = zone 5 start for max 187).
+    expect(c.state.value.currentZone, 5);
+  });
+
   test('GPS quality is reported in state', () async {
     c = build();
     await c.start();

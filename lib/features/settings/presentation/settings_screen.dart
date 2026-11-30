@@ -16,6 +16,7 @@ class SettingsScreen extends ConsumerWidget {
     final sensor = ref.watch(savedSensorProvider).value;
     final voiceOn = ref.watch(voiceEnabledProvider).value ?? true;
     final autoPause = ref.watch(autoPauseProvider).value ?? false;
+    final zoneSettings = ref.watch(zoneSettingsProvider).value;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -43,6 +44,18 @@ class SettingsScreen extends ConsumerWidget {
             subtitle: Text(sensor?.name ?? 'None selected'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push('/sensors'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.monitor_heart_outlined),
+            title: const Text('Heart-rate zones'),
+            subtitle: Text(
+              zoneSettings?.zones == null
+                  ? 'Not set up'
+                  : 'Max ${zoneSettings!.zones!.maxHr} bpm'
+                        '${zoneSettings.zones!.estimated ? ' (estimated)' : ''}',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/zones'),
           ),
           SwitchListTile(
             secondary: const Icon(Icons.headphones),

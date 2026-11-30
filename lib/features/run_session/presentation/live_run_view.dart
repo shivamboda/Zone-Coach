@@ -8,6 +8,7 @@ import '../../../sensors/heart_rate/heart_rate_provider.dart';
 import '../application/run_session_controller.dart';
 import '../domain/run_tracker.dart';
 import 'widgets/hr_badge.dart';
+import '../../zone_coach/presentation/zone_bar.dart';
 
 /// The in-run screen: huge glanceable numbers, honest sensor status, and
 /// controls that are hard to trigger by accident.
@@ -24,9 +25,13 @@ class LiveRunView extends StatelessWidget {
         final theme = Theme.of(context);
         final muted = theme.colorScheme.onSurfaceVariant;
         final paused = s.phase == RunPhase.paused;
+        // Glow follows the heart-rate zone colour when known — the whole
+        // screen tells you your effort at a glance.
         final glow = paused || s.autoPaused
             ? AppColors.warning
-            : theme.colorScheme.primary;
+            : (s.currentZone != null && s.currentZone! > 0
+                  ? AppColors.zones[s.currentZone! - 1]
+                  : theme.colorScheme.primary);
         return DecoratedBox(
           // One soft glow from the top, tinted by state: running vs paused.
           decoration: BoxDecoration(
@@ -101,6 +106,15 @@ class LiveRunView extends StatelessWidget {
                   ),
                   const SizedBox(height: AppSpacing.xl),
                   _HeartRate(state: s),
+                  if (s.hasSensor &&
+                      (s.targetZone != null || s.currentZone != null)) ...[
+                    const SizedBox(height: AppSpacing.lg),
+                    ZoneBar(
+                      currentZone: s.currentZone,
+                      targetZone: s.targetZone,
+                      status: s.zoneStatus,
+                    ),
+                  ],
                   const Spacer(),
                   _Controls(controller: controller, paused: paused),
                 ],

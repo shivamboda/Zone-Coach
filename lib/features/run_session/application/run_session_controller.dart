@@ -16,6 +16,9 @@ import '../../settings/data/settings_repository.dart';
 import '../data/run_recorder.dart';
 import '../domain/run_tracker.dart';
 import '../domain/spoken.dart';
+import '../../zone_coach/domain/coach_phrases.dart';
+import '../../zone_coach/domain/hr_zones.dart';
+import '../../zone_coach/domain/zone_coach.dart';
 
 enum RunPhase { idle, starting, running, paused, finished }
 
@@ -43,6 +46,9 @@ class LiveRunState {
     this.gpsAccuracyM,
     this.autoPaused = false,
     this.lastSplit,
+    this.targetZone,
+    this.currentZone,
+    this.zoneStatus = ZoneStatus.unknown,
   });
 
   final RunPhase phase;
@@ -61,6 +67,13 @@ class LiveRunState {
   final double? gpsAccuracyM;
   final bool autoPaused;
   final Split? lastSplit;
+
+  /// Zone Coach target (1–5), or null when coaching is off.
+  final int? targetZone;
+
+  /// Zone of the current (smoothed) heart rate, 0–5, or null if unknown.
+  final int? currentZone;
+  final ZoneStatus zoneStatus;
 
   bool get isActive => phase == RunPhase.running || phase == RunPhase.paused;
 }
@@ -119,6 +132,8 @@ class RunSessionController {
 
   RunTracker? _tracker;
   HeartRateProvider? _hr;
+  HrZones? _zones;
+  ZoneCoach? _coach;
   StreamSubscription<LocationFix>? _gpsSub;
   StreamSubscription<HrSample>? _hrSub;
   StreamSubscription<SensorState>? _hrStateSub;
@@ -172,6 +187,15 @@ class RunSessionController {
 
     final sensor = await _settings.getSensor();
     _hr = _hrFactory(sensor);
+    final zoneSettings = await _settings.getZoneSettings();
+    _zones = zoneSettings.zones;
+    _coach = zoneSettings.coachOn && _hr != null
+        ? ZoneCoach(
+            zones: _zones!,
+            targetZone: zoneSettings.targetZone,
+            startedAt: now,
+          )
+        : null;
     if (_hr != null) {
       _hrSub = _hr!.samples.listen(_onHr);
       _hrStateSub = _hr!.states.listen((_) => _publishFromTracker());
@@ -193,6 +217,7 @@ class RunSessionController {
       runId: runId,
       hasSensor: _hr != null,
       sensor: _hr?.state ?? SensorState.idle,
+      targetZone: _coach?.targetZone,
     );
     announcer.add(
       Announcement.of(
@@ -204,6 +229,14 @@ class RunSessionController {
       announcer.add(
         Announcement.of(
           Spoken.fixed('no_sensor'),
+          priority: AnnouncementPriority.high,
+        ),
+      );
+    }
+    if (_coach != null) {
+      announcer.add(
+        Announcement.of(
+          CoachPhrases.start(_coach!.targetZone),
           priority: AnnouncementPriority.high,
         ),
       );
@@ -264,6 +297,22 @@ class RunSessionController {
         source: s.source,
       ),
     );
+    final coach = _coach;
+    if (coach != null) {
+      for (final e in coach.addSample(s.bpm, s.timestamp)) {
+        announcer.add(
+          Announcement.of(
+            CoachPhrases.forEvent(e),
+            // Zone cues replace each other while waiting, so the runner
+            // never hears an outdated one.
+            key: 'zone',
+            priority: e is AboveZone
+                ? AnnouncementPriority.high
+                : AnnouncementPriority.normal,
+          ),
+        );
+      }
+    }
   }
 
   /// Called once a second by the timer (and directly by tests).
@@ -465,6 +514,14 @@ class RunSessionController {
       gpsAccuracyM: t.lastFix?.accuracyM,
       autoPaused: t.isAutoPaused,
       lastSplit: lastSplit ?? prev.lastSplit,
+      targetZone: prev.targetZone,
+      currentZone: stale
+          ? null
+          : (_coach?.currentZone ??
+                (t.lastHr == null ? null : _zones?.zoneOf(t.lastHr!.bpm))),
+      zoneStatus: stale
+          ? ZoneStatus.unknown
+          : (_coach?.status ?? ZoneStatus.unknown),
     );
   }
 

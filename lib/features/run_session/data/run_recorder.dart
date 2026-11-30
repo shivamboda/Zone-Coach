@@ -41,7 +41,11 @@ class RunDetails {
     required this.hrQuality,
     required this.gpsPointCount,
     required this.gpsRejectedCount,
+    this.hrSamples = const [],
   });
+
+  /// (time, bpm) of every heart-rate reading, for time-in-zone.
+  final List<(DateTime, int)> hrSamples;
 
   final Run run;
   final List<StoredSplit> splits;
@@ -141,11 +145,10 @@ class RunRecorder {
               ..where((p) => p.runId.equals(runId))
               ..orderBy([(p) => OrderingTerm.asc(p.seq)]))
             .get();
-    final hrTimes =
-        await (_db.selectOnly(_db.hrSamples)
-              ..addColumns([_db.hrSamples.timestamp])
-              ..where(_db.hrSamples.runId.equals(runId)))
-            .map((r) => r.read(_db.hrSamples.timestamp)!)
+    final hr =
+        await (_db.select(_db.hrSamples)
+              ..where((h) => h.runId.equals(runId))
+              ..orderBy([(h) => OrderingTerm.asc(h.seq)]))
             .get();
     final accepted = points.where((p) => p.accepted).toList();
     return RunDetails(
@@ -153,7 +156,8 @@ class RunRecorder {
       splits: computeSplits([
         for (final p in accepted) (p.timestamp, p.distanceM),
       ]),
-      hrQuality: computeHrQuality(hrTimes),
+      hrQuality: computeHrQuality([for (final h in hr) h.timestamp]),
+      hrSamples: [for (final h in hr) (h.timestamp, h.bpm)],
       gpsPointCount: points.length,
       gpsRejectedCount: points.length - accepted.length,
     );
