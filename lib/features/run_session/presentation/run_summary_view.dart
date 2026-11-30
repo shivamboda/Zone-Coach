@@ -274,9 +274,11 @@ class _SplitBars extends StatelessWidget {
     final paces = splits.map((s) => s.secPerKm).toList();
     final fastest = paces.reduce((a, b) => a < b ? a : b);
     final slowest = paces.reduce((a, b) => a > b ? a : b);
+    // Only one FASTEST badge, and none if every split had the same pace.
+    final bestIndex = slowest - fastest < 0.5 ? -1 : paces.indexOf(fastest);
     return Column(
       children: [
-        for (final s in splits)
+        for (final (i, s) in splits.indexed)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
             child: Row(
@@ -301,7 +303,7 @@ class _SplitBars extends StatelessWidget {
                       final f = slowest == fastest
                           ? 1.0
                           : 1 - 0.55 * (pace - fastest) / (slowest - fastest);
-                      final isBest = pace == fastest && splits.length > 1;
+                      final isBest = i == bestIndex;
                       return Align(
                         alignment: Alignment.centerLeft,
                         child: Container(

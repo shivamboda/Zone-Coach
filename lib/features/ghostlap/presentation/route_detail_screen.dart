@@ -1,3 +1,4 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -63,6 +64,13 @@ class RouteDetailScreen extends ConsumerWidget {
               icon: const Icon(Icons.bolt_rounded),
               label: const Text('Race your best'),
             ),
+          if (attempts.length >= 2) ...[
+            const SizedBox(height: AppSpacing.md),
+            SectionCard(
+              title: 'Progress',
+              child: _ProgressChart(attempts: attempts),
+            ),
+          ],
           const SizedBox(height: AppSpacing.lg),
           Text('Attempts', style: theme.textTheme.titleLarge),
           const SizedBox(height: AppSpacing.xs),
@@ -144,5 +152,76 @@ class RouteDetailScreen extends ConsumerWidget {
     c.dispose();
     if (name == null || name.isEmpty) return;
     await ref.read(routeRepositoryProvider).rename(r.id, name);
+  }
+}
+
+/// Finish time per attempt, oldest → newest. Lower is faster; the best run
+/// is a volt dot.
+class _ProgressChart extends StatelessWidget {
+  const _ProgressChart({required this.attempts});
+  final List<Run> attempts;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final byDate = [...attempts]
+      ..sort((a, b) => a.startedAt.compareTo(b.startedAt));
+    final mins = [for (final r in byDate) r.elapsedTimeMs / 60000];
+    final best = mins.reduce((a, b) => a < b ? a : b);
+    final lo = mins.reduce((a, b) => a < b ? a : b);
+    final hi = mins.reduce((a, b) => a > b ? a : b);
+    final pad = ((hi - lo) * 0.25).clamp(0.25, 5.0);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          height: 150,
+          child: LineChart(
+            LineChartData(
+              minY: lo - pad,
+              maxY: hi + pad,
+              lineBarsData: [
+                LineChartBarData(
+                  spots: [
+                    for (var i = 0; i < mins.length; i++)
+                      FlSpot(i.toDouble(), mins[i]),
+                  ],
+                  color: theme.colorScheme.primary,
+                  barWidth: 3,
+                  isCurved: true,
+                  preventCurveOverShooting: true,
+                  dotData: FlDotData(
+                    getDotPainter: (spot, _, _, _) => FlDotCirclePainter(
+                      radius: spot.y == best ? 6 : 4,
+                      color: spot.y == best
+                          ? AppColors.volt
+                          : theme.colorScheme.primary,
+                      strokeWidth: spot.y == best ? 2 : 0,
+                      strokeColor: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+              ],
+              gridData: const FlGridData(show: false),
+              borderData: FlBorderData(show: false),
+              lineTouchData: const LineTouchData(enabled: false),
+              titlesData: const FlTitlesData(
+                topTitles: AxisTitles(),
+                rightTitles: AxisTitles(),
+                bottomTitles: AxisTitles(),
+                leftTitles: AxisTitles(),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          'Finish time per run, oldest to newest. Lower is faster.',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
   }
 }

@@ -84,6 +84,9 @@ abstract final class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
+          // Main actions are always volt — the brand colour — in both themes.
+          backgroundColor: AppColors.volt,
+          foregroundColor: AppColors.onVolt,
           minimumSize: const Size.fromHeight(56),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadii.button),

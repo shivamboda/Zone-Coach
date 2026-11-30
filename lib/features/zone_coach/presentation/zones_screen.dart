@@ -81,7 +81,8 @@ class _ZonesScreenState extends ConsumerState<ZonesScreen> {
               Expanded(
                 child: _NumberField(
                   controller: _max,
-                  label: 'Max HR (optional)',
+                  label: 'Max HR',
+                  helper: 'Optional, if measured',
                   suffix: 'bpm',
                   onChanged: _saveMax,
                   validator: (n) =>
@@ -134,7 +135,10 @@ class _NumberField extends StatelessWidget {
     required this.onChanged,
     required this.validator,
     this.suffix,
+    this.helper,
   });
+
+  final String? helper;
 
   final TextEditingController controller;
   final String label;
@@ -159,6 +163,7 @@ class _NumberField extends StatelessWidget {
       },
       decoration: InputDecoration(
         labelText: label,
+        helperText: helper,
         suffixText: suffix,
         border: const OutlineInputBorder(),
       ),

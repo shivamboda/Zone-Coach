@@ -56,18 +56,27 @@ class PreRunView extends ConsumerWidget {
         _ZoneCoachTile(hasSensor: sensor != null),
         const SizedBox(height: AppSpacing.sm),
         const _GhostTile(),
-        const SizedBox(height: AppSpacing.sm),
-        _SetupTile(
-          icon: voiceOn ? Icons.headphones_rounded : Icons.headset_off_rounded,
-          iconColor: voiceOn ? theme.colorScheme.primary : muted,
-          title: 'Voice cues',
-          subtitle: voiceOn ? 'Splits and alerts in your earbuds' : 'Off',
-          trailing: Switch(
-            value: voiceOn,
-            onChanged: (v) =>
-                ref.read(settingsRepositoryProvider).setVoiceEnabled(v),
+        // Voice is the heart of the app, so it isn't a pre-run toggle. If it
+        // was switched off in Settings, say so rather than run silently.
+        if (!voiceOn) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Card(
+            color: AppColors.warning.withValues(alpha: 0.14),
+            child: ListTile(
+              leading: const Icon(
+                Icons.headset_off_rounded,
+                color: AppColors.warning,
+              ),
+              title: const Text('Voice cues are off'),
+              subtitle: const Text('You won\'t hear coaching or splits.'),
+              trailing: TextButton(
+                onPressed: () =>
+                    ref.read(settingsRepositoryProvider).setVoiceEnabled(true),
+                child: const Text('Turn on'),
+              ),
+            ),
           ),
-        ),
+        ],
         const SizedBox(height: AppSpacing.lg),
         Text(
           'Keeps recording with your screen locked.',

@@ -91,7 +91,19 @@ class _RecoveryScreenState extends ConsumerState<RecoveryScreen> {
               const SizedBox(height: AppSpacing.lg),
               Text('All tests', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: AppSpacing.sm),
-              for (final s in ofMode) _SessionTile(session: s),
+              for (final s in ofMode)
+                _SessionTile(
+                  session: s,
+                  isBest:
+                      complete.isNotEmpty &&
+                      s.id ==
+                          complete
+                              .reduce(
+                                (a, b) =>
+                                    _drop(b, b.hr60) > _drop(a, a.hr60) ? b : a,
+                              )
+                              .id,
+                ),
               const SizedBox(height: AppSpacing.md),
               const _Disclaimer(),
             ],
@@ -288,30 +300,49 @@ class _TrendChart extends StatelessWidget {
           preventCurveOverShooting: true,
           dotData: const FlDotData(show: true),
         );
+    // Round the axis to whole steps so labels never collide.
+    final values = [
+      for (final s in recent) ...[
+        _drop(s, s.hr60).toDouble(),
+        _drop(s, s.hr120).toDouble(),
+      ],
+    ];
+    final lo = values.reduce((a, b) => a < b ? a : b);
+    final hi = values.reduce((a, b) => a > b ? a : b);
+    final step = hi - lo > 30 ? 10.0 : 5.0;
+    final minY = (lo / step).floor() * step;
+    final maxY = (hi / step).ceil() * step;
     return Column(
       children: [
         SizedBox(
           height: 180,
           child: LineChart(
             LineChartData(
+              minY: minY,
+              maxY: maxY == minY ? minY + step : maxY,
               lineBarsData: [
                 line((s) => s.hr60, kOneMinColor),
                 line((s) => s.hr120, kTwoMinColor),
               ],
               gridData: FlGridData(
                 drawVerticalLine: false,
+                horizontalInterval: step,
                 getDrawingHorizontalLine: (_) => FlLine(
                   color: theme.colorScheme.outline.withValues(alpha: 0.5),
                   strokeWidth: 1,
                 ),
               ),
               borderData: FlBorderData(show: false),
-              titlesData: const FlTitlesData(
-                topTitles: AxisTitles(),
-                rightTitles: AxisTitles(),
-                bottomTitles: AxisTitles(),
+              titlesData: FlTitlesData(
+                topTitles: const AxisTitles(),
+                rightTitles: const AxisTitles(),
+                bottomTitles: const AxisTitles(),
                 leftTitles: AxisTitles(
-                  sideTitles: SideTitles(showTitles: true, reservedSize: 32),
+                  sideTitles: SideTitles(
+                    showTitles: true,
+                    reservedSize: 32,
+                    interval: step,
+                  ),
                 ),
               ),
             ),
@@ -387,8 +418,9 @@ class _Periods extends StatelessWidget {
 }
 
 class _SessionTile extends StatelessWidget {
-  const _SessionTile({required this.session});
+  const _SessionTile({required this.session, this.isBest = false});
   final RecoverySession session;
+  final bool isBest;
 
   @override
   Widget build(BuildContext context) {
@@ -430,6 +462,10 @@ class _SessionTile extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (isBest) ...[
+                  StatusBadge(label: 'PB', color: theme.colorScheme.primary),
+                  const SizedBox(width: AppSpacing.sm),
+                ],
                 Icon(Icons.chevron_right_rounded, color: muted),
               ],
             ),

@@ -59,3 +59,6 @@ android/key.properties
 tools/voice_pack/.venv/
 tools/voice_pack/models/
 tools/voice_pack/__pycache__/
+
+# Design-review screenshots rendered with sample data
+test/screenshots/goldens/
