@@ -12,9 +12,14 @@
 - Open-source docs, issue/PR templates, GitHub Actions CI (Android debug APK + unsigned iOS build).
 - Dependency choices: dropped `sqlite3_flutter_libs` (end-of-life, replaced by `drift_flutter`) and `google_fonts` (runtime downloads).
 
+**Build status**
+- ✅ Local Windows build: `flutter build apk --debug` succeeds. Flutter is configured to use Android Studio's bundled JDK (`flutter config --jdk-dir`).
+- ✅ CI run #1: format, analysis, generated-code check, tests and **unsigned iOS build** passed. The Android APK job was still running at the time of writing.
+- Repo: github.com/shivamboda/Zone-Coach (currently **public**).
+
 **Known issues**
-- **Not yet built or run on a device:** this PC has Java 8 only, and Android builds need JDK 17+. Android cmdline-tools and licences are missing (see `flutter doctor`).
-- CI has not run yet (no GitHub repo).
+- Not yet installed on the S24 Ultra (phone not connected).
+- `flutter doctor` still reports missing Android cmdline-tools. This doesn't block builds; install via Android Studio → SDK Manager → SDK Tools if needed.
 - Run tab shows "Not available yet": recording arrives in M2. This is a deliberate placeholder, clearly labelled.
 
 **Next**
