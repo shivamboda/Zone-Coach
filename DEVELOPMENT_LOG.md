@@ -1,5 +1,24 @@
 # Development Log
 
+## 2026-11-30 — Milestone 2: core run infrastructure (code complete, awaiting real-run test)
+**Done**
+- GPS: geolocator stream (1 Hz, best accuracy). Android foreground-service notification and iOS background location keep it running with the screen locked.
+- GPS filter: rejects inaccurate fixes (>25 m) and jumps (>10 m/s), ignores standing-still jitter, re-anchors after persistent jumps.
+- Run tracker: distance, moving time, auto-pause (10 s still), 30 s rolling pace, km splits, HR avg/max, HR staleness (10 s), GPS quality.
+- Bluetooth HR (universal_ble, standard 0x180D/0x2A37): scan, connect, auto-reconnect with back-off, plausibility checks. Simulated sensor in debug builds only, always labelled.
+- Voice: device TTS with ducking. Priority queue (no overlapping speech, stale messages dropped). Announces start, km splits, HR/GPS lost and back, pause/resume, finish.
+- Crash safety: samples and totals saved every 5 s in one transaction. Interrupted runs show a Save/Discard banner on next launch.
+- UI: pre-run setup, live run screen, summary with splits and sensor-quality stats, sensor picker with Fitbit Air guidance, history → run details.
+- 67 automated tests (simulated data only) pass. `flutter analyze` is clean.
+- Dropped packages after review: flutter_foreground_task (wrong model for iOS), permission_handler, audio_session (not needed yet).
+- Windows build fix: `kotlin.incremental=false` (Kotlin cache bug when project and pub cache are on different drives).
+
+**Known issues / not yet verified on device**
+- Nothing in M2 is device-verified yet. The checklist is in `docs/DEVICE_TESTING.md` (Milestone 2).
+- Android 13+: the app doesn't request notification permission yet, so the "recording" notification may be hidden. Recording itself still works.
+- Splits in the saved summary use wall-clock time, so a manual pause inside a km lengthens that split. Live split announcements use moving time.
+- No map view (deliberate for now: map tiles would need a network service).
+
 ## 2026-11-30 — Milestone 1: foundation
 **Done**
 - Flutter 3.47.5 project (Android + iOS), package `io.github.shivamboda.zone_coach`.

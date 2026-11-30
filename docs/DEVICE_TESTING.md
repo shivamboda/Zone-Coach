@@ -52,5 +52,22 @@ Repeat tests 1–5 on the **iPhone 11** as well.
 
 iPhone 11: not tested (D10: no device install possible at zero budget).
 
+## Milestone 2 — first real run (S24 Ultra)
+
+Do this as a 15–30 minute walk or run outdoors, earbuds in, phone locked in a pocket.
+
+| # | Test | Pass if | Result |
+|---|---|---|---|
+| 1 | Pick sensor | Run tab → Choose → Fitbit Air appears. Tap it, and the band buzzes on the first run start. | |
+| 2 | Permissions | Start run asks for location ("While using the app") and Nearby devices. No "all the time" request. | |
+| 3 | Notification | "Zone Coach is recording your run" notification appears. (May be hidden if notifications are blocked; see known issues.) | |
+| 4 | Locked screen | After 10+ min locked, the timer, distance and HR kept updating. | |
+| 5 | Voice | "Run started." and a split at each km through the earbuds, with music lowered, not stopped. | |
+| 6 | HR status | Walk 20 m away from the phone (or take the band off) → "Heart rate signal lost." Come back → "back". | |
+| 7 | Distance | Compare the total with a known route or another app. Within ±3 % is good. | |
+| 8 | Summary | Sensor-quality line shows readings ~every 1 s, with few or no gaps over 10 s. | |
+| 9 | Crash safety | During a short test run, swipe the app away from Recent apps. Reopen → "Unfinished run" banner → Save works. | |
+| 10 | Battery | Note battery % at start/end of a 30-min run. | |
+
 ## Later milestones
-Checklists are added here per milestone: locked-screen run, earbud audio, phone call interruption, Bluetooth loss/reconnect, GPS tunnel, app kill and resume, battery use per hour.
+Checklists are added here per milestone: phone call interruption, GPS tunnel, battery use per hour.
