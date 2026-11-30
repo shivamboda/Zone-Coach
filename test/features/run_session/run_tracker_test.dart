@@ -51,6 +51,28 @@ void main() {
     expect(t.currentPaceSecPerKm, isNull);
   });
 
+  test('slow walking in a small area is not auto-paused '
+      '(regression from first device test)', () {
+    final t = RunTracker(startedAt: t0);
+    // Walking ~1 m/s around a small yard: the position wanders within a few
+    // metres, but the OS reports a walking speed throughout.
+    for (var i = 1; i <= 60; i++) {
+      final now = t0.add(s(i));
+      t.tick(now);
+      t.addFix(
+        LocationFix(
+          timestamp: now,
+          latitude: ((i % 8) - 4) / metresPerDegLat,
+          longitude: 0,
+          accuracyM: 5,
+          speedMps: 1.0,
+        ),
+      );
+    }
+    expect(t.isAutoPaused, isFalse);
+    expect(t.movingTime, s(60));
+  });
+
   test('manual pause excludes time and distance', () {
     final t = RunTracker(startedAt: t0);
     run(t, straightTrack(start: t0, seconds: 100));

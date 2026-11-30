@@ -25,6 +25,7 @@ class RunTracker {
     this.paceWindow = const Duration(seconds: 30),
     this.hrStaleAfter = const Duration(seconds: 10),
     this.gpsLostAfter = const Duration(seconds: 20),
+    this.movingSpeedMps = 0.5,
   }) : filter = filter ?? GpsFilter(),
        _lastTick = startedAt,
        _lastMovementAt = startedAt;
@@ -35,6 +36,9 @@ class RunTracker {
   final Duration paceWindow;
   final Duration hrStaleAfter;
   final Duration gpsLostAfter;
+
+  /// OS-reported speed at or above this means "moving" (≈1.8 km/h).
+  final double movingSpeedMps;
 
   DateTime _lastTick;
   DateTime _lastMovementAt;
@@ -125,6 +129,15 @@ class RunTracker {
     final decision = filter.add(fix);
     if (!decision.accepted) return (decision, null);
     _lastAcceptedAt = fix.timestamp;
+
+    // "Am I moving?" uses the OS speed (from satellite Doppler — reliable
+    // even when position only advances in multi-metre chunks) as well as
+    // counted distance. Found on a real walk: relying on distance alone
+    // auto-paused a slow walker because distance updated only every ~20 s.
+    final speed = fix.speedMps;
+    if (speed != null && speed >= movingSpeedMps) {
+      _lastMovementAt = fix.timestamp;
+    }
 
     if (decision.addedDistanceM > 0) {
       _lastMovementAt = fix.timestamp;
