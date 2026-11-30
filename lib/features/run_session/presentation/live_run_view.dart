@@ -8,6 +8,7 @@ import '../../../sensors/heart_rate/heart_rate_provider.dart';
 import '../application/run_session_controller.dart';
 import '../domain/run_tracker.dart';
 import 'widgets/hr_badge.dart';
+import '../../recovery/presentation/recovery_live_panel.dart';
 import '../../zone_coach/presentation/zone_bar.dart';
 
 /// The in-run screen: huge glanceable numbers, honest sensor status, and
@@ -105,7 +106,13 @@ class LiveRunView extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: AppSpacing.xl),
-                  _HeartRate(state: s),
+                  if (s.recovery != null)
+                    RecoveryLivePanel(
+                      recovery: s.recovery!,
+                      onCancel: controller.cancelRecovery,
+                    )
+                  else
+                    _HeartRate(state: s),
                   if (s.hasSensor &&
                       (s.targetZone != null || s.currentZone != null)) ...[
                     const SizedBox(height: AppSpacing.lg),
@@ -116,6 +123,8 @@ class LiveRunView extends StatelessWidget {
                     ),
                   ],
                   const Spacer(),
+                  if (s.hasSensor && s.recovery == null && !paused)
+                    RecoveryTestButton(controller: controller),
                   _Controls(controller: controller, paused: paused),
                 ],
               ),

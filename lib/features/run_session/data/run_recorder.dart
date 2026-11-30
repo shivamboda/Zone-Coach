@@ -98,6 +98,31 @@ class RunRecorder {
         ),
       );
 
+  /// Stores a finished recovery test.
+  Future<void> saveRecovery({
+    required String? runId,
+    required DateTime startedAt,
+    required RecoveryMode mode,
+    required RecoveryStatus status,
+    required int startHr,
+    required int? hr60,
+    required int? hr120,
+    required HrSourceKind source,
+  }) => _db
+      .into(_db.recoverySessions)
+      .insert(
+        RecoverySessionsCompanion.insert(
+          runId: Value(runId),
+          startedAt: startedAt,
+          mode: mode,
+          status: status,
+          startHr: startHr,
+          hr60: Value(hr60),
+          hr120: Value(hr120),
+          hrSource: source,
+        ),
+      );
+
   /// Permanently deletes a run and its samples (cascade).
   Future<void> delete(String runId) =>
       (_db.delete(_db.runs)..where((r) => r.id.equals(runId))).go();

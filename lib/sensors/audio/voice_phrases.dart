@@ -46,6 +46,24 @@ abstract final class VoicePhrases {
     'zone_still_below': 'Still below your zone. Push a little harder.',
   };
 
+  /// Recovery test phrases (beyond the fixed ones below).
+  static const recoveryFixed = <String, String>{
+    'rec_start_passive':
+        'Recovery test started. Stand still and breathe normally.',
+    'rec_start_active': 'Recovery test started. Walk easily.',
+    'rec_no_hr':
+        'Can\'t start a recovery test. There\'s no recent heart rate reading.',
+    'rec_one_minute': 'One minute.',
+    'rec_complete': 'Recovery test complete.',
+    'rec_incomplete':
+        'Recovery test incomplete. The heart rate signal dropped out.',
+    'rec_cancelled': 'Recovery test cancelled.',
+  };
+  static const maxDrop60 = 90;
+  static const maxDrop120 = 120;
+  static String drop1Key(int n) => 'rec_drop1_$n';
+  static String drop2Key(int n) => 'rec_drop2_$n';
+
   static String zoneBackKey(int zone) => 'zone_back_$zone';
   static String zoneTargetKey(int zone) => 'zone_target_$zone';
   static String zoneStreakKey(int minutes) => 'zone_streak_$minutes';
@@ -64,7 +82,16 @@ abstract final class VoicePhrases {
 
   /// Every clip key → the exact text the voice model should say.
   static Map<String, String> catalogue() {
-    final c = <String, String>{...fixed};
+    final c = <String, String>{...fixed, ...recoveryFixed};
+    for (var n = 0; n <= maxDrop60; n++) {
+      c[drop1Key(n)] =
+          'Your heart rate dropped ${words(n)} '
+          '${n == 1 ? 'beat' : 'beats'} in the first minute.';
+    }
+    for (var n = 0; n <= maxDrop120; n++) {
+      c[drop2Key(n)] =
+          'And ${words(n)} ${n == 1 ? 'beat' : 'beats'} after two minutes.';
+    }
     for (var z = 1; z <= 5; z++) {
       c[zoneBackKey(z)] = 'Back in zone ${words(z)}. Keep it steady.';
       c[zoneTargetKey(z)] = 'Zone coach is on. Target, zone ${words(z)}.';

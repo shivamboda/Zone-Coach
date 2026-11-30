@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../features/dashboard/presentation/home_screen.dart';
 import '../features/ghostlap/presentation/routes_screen.dart';
 import '../features/history/presentation/history_screen.dart';
+import '../features/recovery/presentation/recovery_detail_screen.dart';
 import '../features/recovery/presentation/recovery_screen.dart';
 import '../features/run_session/presentation/run_screen.dart';
 import '../features/run_session/presentation/run_summary_view.dart';
@@ -27,6 +28,11 @@ GoRouter buildRouter() => GoRouter(
       ],
     ),
     GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
+    GoRoute(
+      path: '/recovery/:id',
+      builder: (_, state) =>
+          RecoveryDetailScreen(id: state.pathParameters['id']!),
+    ),
     GoRoute(path: '/zones', builder: (_, _) => const ZonesScreen()),
     GoRoute(path: '/sensors', builder: (_, _) => const SensorPickerScreen()),
     GoRoute(

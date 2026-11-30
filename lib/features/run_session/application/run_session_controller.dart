@@ -16,6 +16,8 @@ import '../../settings/data/settings_repository.dart';
 import '../data/run_recorder.dart';
 import '../domain/run_tracker.dart';
 import '../domain/spoken.dart';
+import '../../recovery/domain/recovery_phrases.dart';
+import '../../recovery/domain/recovery_test.dart';
 import '../../zone_coach/domain/coach_phrases.dart';
 import '../../zone_coach/domain/hr_zones.dart';
 import '../../zone_coach/domain/zone_coach.dart';
@@ -49,6 +51,7 @@ class LiveRunState {
     this.targetZone,
     this.currentZone,
     this.zoneStatus = ZoneStatus.unknown,
+    this.recovery,
   });
 
   final RunPhase phase;
@@ -75,7 +78,28 @@ class LiveRunState {
   final int? currentZone;
   final ZoneStatus zoneStatus;
 
+  /// The recovery test in progress, if any.
+  final RecoveryLive? recovery;
+
   bool get isActive => phase == RunPhase.running || phase == RunPhase.paused;
+}
+
+/// Live view of a running recovery test.
+@immutable
+class RecoveryLive {
+  const RecoveryLive({
+    required this.mode,
+    required this.elapsed,
+    required this.startHr,
+    this.currentHr,
+    this.hr60,
+  });
+
+  final RecoveryMode mode;
+  final Duration elapsed;
+  final int startHr;
+  final int? currentHr;
+  final int? hr60;
 }
 
 typedef HeartRateFactory = HeartRateProvider? Function(SavedSensor? sensor);
@@ -134,6 +158,11 @@ class RunSessionController {
   HeartRateProvider? _hr;
   HrZones? _zones;
   ZoneCoach? _coach;
+  RecoveryTest? _recovery;
+  bool _saidOneMinute = false;
+
+  /// The last 30 s of heart-rate readings (recovery test start HR).
+  final _recentHr = <(DateTime, int)>[];
   StreamSubscription<LocationFix>? _gpsSub;
   StreamSubscription<HrSample>? _hrSub;
   StreamSubscription<SensorState>? _hrStateSub;
@@ -297,9 +326,17 @@ class RunSessionController {
         source: s.source,
       ),
     );
+    _recentHr.add((s.timestamp, s.bpm));
+    final cutoff = s.timestamp.subtract(const Duration(seconds: 30));
+    _recentHr.removeWhere((r) => r.$1.isBefore(cutoff));
+    _recovery?.addSample(s.bpm, s.timestamp);
+
     final coach = _coach;
     if (coach != null) {
-      for (final e in coach.addSample(s.bpm, s.timestamp)) {
+      final events = coach.addSample(s.bpm, s.timestamp);
+      // Heart rate is *meant* to fall during a recovery test: no zone cues.
+      if (_recovery != null) return;
+      for (final e in events) {
         announcer.add(
           Announcement.of(
             CoachPhrases.forEvent(e),
@@ -323,8 +360,96 @@ class RunSessionController {
     t.tick(now);
     _ticks++;
     _announceStatusChanges(t, now);
+    _advanceRecovery(now);
     _publishFromTracker();
     if (_ticks % saveEvery == 0) unawaited(_save());
+  }
+
+  // ------------------------------------------------------ recovery test
+
+  /// Starts a heart-rate recovery test (see [RecoveryTest] for the method).
+  /// Returns false if there's no recent heart-rate reading to start from.
+  bool startRecovery(RecoveryMode mode) {
+    if (state.value.phase != RunPhase.running || _recovery != null) {
+      return false;
+    }
+    final test = RecoveryTest(
+      startedAt: _clock(),
+      mode: mode,
+      recentSamples: List.of(_recentHr),
+    );
+    if (!test.canStart) {
+      announcer.add(
+        Announcement.of(
+          RecoveryPhrases.noHeartRate(),
+          priority: AnnouncementPriority.high,
+        ),
+      );
+      return false;
+    }
+    _recovery = test;
+    _saidOneMinute = false;
+    announcer.add(
+      Announcement.of(
+        RecoveryPhrases.started(mode),
+        priority: AnnouncementPriority.high,
+      ),
+    );
+    _publishFromTracker();
+    return true;
+  }
+
+  void cancelRecovery({bool announce = true}) {
+    if (_recovery == null) return;
+    _recovery = null;
+    if (announce) {
+      announcer.add(
+        Announcement.of(
+          RecoveryPhrases.cancelled(),
+          priority: AnnouncementPriority.high,
+        ),
+      );
+    }
+    _publishFromTracker();
+  }
+
+  void _advanceRecovery(DateTime now) {
+    final test = _recovery;
+    if (test == null) return;
+    if (!_saidOneMinute && test.isMarkDue(RecoveryTest.firstMark, now)) {
+      _saidOneMinute = true;
+      announcer.add(
+        Announcement.of(
+          RecoveryPhrases.oneMinute(test.hr60),
+          priority: AnnouncementPriority.high,
+        ),
+      );
+    }
+    if (!test.isFinished(now)) return;
+    _recovery = null;
+    final complete = test.status == RecoveryStatus.complete;
+    unawaited(
+      _recorder
+          .saveRecovery(
+            runId: _runId,
+            startedAt: test.startedAt,
+            mode: test.mode,
+            status: test.status,
+            startHr: test.startHr!,
+            hr60: test.hr60,
+            hr120: test.hr120,
+            source: _hrSource ?? HrSourceKind.ble,
+          )
+          .catchError((Object e) => _log.severe('Saving recovery: $e')),
+    );
+    announcer.add(
+      Announcement.of(
+        complete
+            ? RecoveryPhrases.result(test.drop60!, test.drop120!)
+            : RecoveryPhrases.incomplete(),
+        priority: AnnouncementPriority.high,
+      ),
+    );
   }
 
   void _announceStatusChanges(RunTracker t, DateTime now) {
@@ -406,6 +531,8 @@ class RunSessionController {
     if (t == null || runId == null || !state.value.isActive) return null;
     final now = _clock();
     if (state.value.phase == RunPhase.running) t.tick(now);
+    // A recovery test cut short by finishing the run isn't saved.
+    cancelRecovery(announce: false);
     await _teardownStreams();
     await _save();
     await _recorder.complete(runId, now);
@@ -522,6 +649,15 @@ class RunSessionController {
       zoneStatus: stale
           ? ZoneStatus.unknown
           : (_coach?.status ?? ZoneStatus.unknown),
+      recovery: _recovery == null
+          ? null
+          : RecoveryLive(
+              mode: _recovery!.mode,
+              elapsed: _recovery!.elapsed(now),
+              startHr: _recovery!.startHr!,
+              currentHr: stale ? null : _recovery!.latestBpm,
+              hr60: _recovery!.hr60,
+            ),
     );
   }
 

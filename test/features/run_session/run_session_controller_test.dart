@@ -281,6 +281,44 @@ void main() {
     expect(c.state.value.currentZone, 5);
   });
 
+  test('Recovery test: start, 1-minute call-out, result saved', () async {
+    c = build();
+    await c.start();
+    for (var i = 1; i <= 20; i++) {
+      await second(i, bpm: 180);
+    }
+    expect(c.startRecovery(RecoveryMode.passive), isTrue);
+    expect(c.state.value.recovery?.startHr, 180);
+    // Heart rate falls 180 → 155 at 60 s → 140 at 120 s.
+    for (var i = 21; i <= 145; i++) {
+      final t = i - 20;
+      final bpm = t <= 60
+          ? 180 - (25 * t / 60).round()
+          : 155 - (15 * (t - 60) / 60).round();
+      await second(i, bpm: bpm);
+    }
+    await pumpEventQueue();
+    expect(c.state.value.recovery, isNull);
+    final saved = await db.select(db.recoverySessions).getSingle();
+    expect(saved.startHr, 180);
+    expect(saved.hr60, 155);
+    expect(saved.hr120, 140);
+    expect(saved.status, RecoveryStatus.complete);
+    expect(saved.runId, c.state.value.runId);
+    expect(voice.spoken, contains(startsWith('One minute.')));
+    expect(
+      voice.clipsPlayed,
+      anyElement(equals(['rec_complete', 'rec_drop1_25', 'rec_drop2_40'])),
+    );
+  });
+
+  test('Recovery test cannot start without recent heart rate', () async {
+    c = build(withSensor: false);
+    await c.start();
+    await second(1, bpm: null);
+    expect(c.startRecovery(RecoveryMode.active), isFalse);
+  });
+
   test('GPS quality is reported in state', () async {
     c = build();
     await c.start();
