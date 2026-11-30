@@ -238,26 +238,22 @@ class _ZoneCoachTile extends ConsumerWidget {
             ),
             if (zones != null && hasSensor) ...[
               const SizedBox(height: AppSpacing.md),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
+              // One compact row: Off, 1–5, each zone in its own colour.
+              Row(
                 children: [
-                  ChoiceChip(
-                    label: const Text('Off'),
-                    selected: target == 0,
-                    onSelected: (_) =>
-                        ref.read(settingsRepositoryProvider).setTargetZone(0),
-                  ),
-                  for (var z = 1; z <= 5; z++)
-                    ChoiceChip(
-                      label: Text('Zone $z'),
-                      selected: target == z,
-                      selectedColor: AppColors.zones[z - 1],
-                      labelStyle: target == z
-                          ? const TextStyle(color: AppColors.onVolt)
-                          : null,
-                      onSelected: (_) =>
-                          ref.read(settingsRepositoryProvider).setTargetZone(z),
+                  for (var z = 0; z <= 5; z++)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: _ZoneOption(
+                          label: z == 0 ? 'Off' : '$z',
+                          color: z == 0 ? muted : AppColors.zones[z - 1],
+                          selected: target == z,
+                          onTap: () => ref
+                              .read(settingsRepositoryProvider)
+                              .setTargetZone(z),
+                        ),
+                      ),
                     ),
                 ],
               ),
@@ -322,6 +318,52 @@ class _GhostTile extends ConsumerWidget {
                   ref.read(settingsRepositoryProvider).setGhostEnabled(v),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ZoneOption extends StatelessWidget {
+  const _ZoneOption({
+    required this.label,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label == 'Off' ? 'Zone Coach off' : 'Target zone $label',
+      excludeSemantics: true,
+      child: Material(
+        color: selected ? color : theme.colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: SizedBox(
+            height: 44,
+            child: Center(
+              child: Text(
+                label,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: selected
+                      ? AppColors.onVolt
+                      : theme.colorScheme.onSurface,
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

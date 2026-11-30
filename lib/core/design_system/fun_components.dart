@@ -275,7 +275,7 @@ class _StartButtonState extends State<StartButton>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    const size = 200.0;
+    const size = 168.0;
     return Semantics(
       button: true,
       label: 'Start run',
