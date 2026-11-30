@@ -14,6 +14,7 @@ class SettingsScreen extends ConsumerWidget {
     final mode = ref.watch(themeModeProvider).value ?? ThemeMode.system;
     final sensor = ref.watch(savedSensorProvider).value;
     final voiceOn = ref.watch(voiceEnabledProvider).value ?? true;
+    final autoPause = ref.watch(autoPauseProvider).value ?? false;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -51,6 +52,17 @@ class SettingsScreen extends ConsumerWidget {
             value: voiceOn,
             onChanged: (v) =>
                 ref.read(settingsRepositoryProvider).setVoiceEnabled(v),
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.pause_circle_outline),
+            title: const Text('Auto-pause'),
+            subtitle: const Text(
+              'Stop the clock after 30 s standing still. Off: the clock keeps '
+              'running through short stops.',
+            ),
+            value: autoPause,
+            onChanged: (v) =>
+                ref.read(settingsRepositoryProvider).setAutoPause(v),
           ),
           ListTile(
             leading: const Icon(Icons.record_voice_over_outlined),

@@ -159,7 +159,10 @@ class RunSessionController {
 
     final now = _clock();
     final runId = await _recorder.createRun(now);
-    _tracker = RunTracker(startedAt: now);
+    _tracker = RunTracker(
+      startedAt: now,
+      autoPauseEnabled: await _settings.getAutoPause(),
+    );
     _ticks = 0;
     _gpsSeq = 0;
     _hrSeq = 0;

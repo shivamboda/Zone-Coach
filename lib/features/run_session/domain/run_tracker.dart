@@ -21,7 +21,9 @@ class RunTracker {
   RunTracker({
     required this.startedAt,
     GpsFilter? filter,
-    this.autoPauseAfter = const Duration(seconds: 10),
+    this.autoPauseEnabled = false,
+    this.autoPauseAfter = const Duration(seconds: 30),
+    this.stoppedAfter = const Duration(seconds: 10),
     this.paceWindow = const Duration(seconds: 30),
     this.hrStaleAfter = const Duration(seconds: 10),
     this.gpsLostAfter = const Duration(seconds: 20),
@@ -32,7 +34,16 @@ class RunTracker {
 
   final DateTime startedAt;
   final GpsFilter filter;
+
+  /// Off by default: the clock keeps running through short stops (traffic
+  /// lights, shoelaces). When on, moving time stops after [autoPauseAfter]
+  /// standing still.
+  final bool autoPauseEnabled;
   final Duration autoPauseAfter;
+
+  /// Standing still this long hides the current pace (it would be
+  /// meaningless), whether or not auto-pause is on.
+  final Duration stoppedAfter;
   final Duration paceWindow;
   final Duration hrStaleAfter;
   final Duration gpsLostAfter;
@@ -68,8 +79,10 @@ class RunTracker {
   Duration get elapsed => _elapsed;
   bool get isManuallyPaused => _manuallyPaused;
   bool get isAutoPaused =>
+      autoPauseEnabled &&
       !_manuallyPaused &&
       _lastTick.difference(_lastMovementAt) > autoPauseAfter;
+  bool get isStopped => _lastTick.difference(_lastMovementAt) > stoppedAfter;
   int? get avgHr => _hrCount == 0 ? null : (_hrSum / _hrCount).round();
   int? get maxHr => _maxHr;
   HrSample? get lastHr => _lastHr;
@@ -82,7 +95,7 @@ class RunTracker {
 
   /// Pace over the last [paceWindow], or null when not enough movement.
   double? get currentPaceSecPerKm {
-    if (_paceHistory.length < 2 || isAutoPaused || _manuallyPaused) {
+    if (_paceHistory.length < 2 || isStopped || _manuallyPaused) {
       return null;
     }
     final first = _paceHistory.first;

@@ -24,6 +24,7 @@ class SettingsRepository {
   static const _sensorIdKey = 'hr_sensor_id';
   static const _sensorNameKey = 'hr_sensor_name';
   static const _voiceKey = 'voice_enabled';
+  static const _autoPauseKey = 'auto_pause_enabled';
 
   // ---- generic helpers ----
   Stream<String?> _watch(String key) {
@@ -81,4 +82,10 @@ class SettingsRepository {
       _watch(_voiceKey).map((v) => v != 'false');
   Future<bool> getVoiceEnabled() async => await _get(_voiceKey) != 'false';
   Future<void> setVoiceEnabled(bool on) => _set(_voiceKey, '$on');
+
+  // ---- auto-pause (off unless the user turns it on) ----
+  Stream<bool> watchAutoPause() =>
+      _watch(_autoPauseKey).map((v) => v == 'true');
+  Future<bool> getAutoPause() async => await _get(_autoPauseKey) == 'true';
+  Future<void> setAutoPause(bool on) => _set(_autoPauseKey, '$on');
 }

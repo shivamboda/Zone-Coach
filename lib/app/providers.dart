@@ -108,6 +108,9 @@ final runSessionProvider = Provider<RunSessionController>((ref) {
 final savedSensorProvider = StreamProvider(
   (ref) => ref.watch(settingsRepositoryProvider).watchSensor(),
 );
+final autoPauseProvider = StreamProvider(
+  (ref) => ref.watch(settingsRepositoryProvider).watchAutoPause(),
+);
 final voiceEnabledProvider = StreamProvider(
   (ref) => ref.watch(settingsRepositoryProvider).watchVoiceEnabled(),
 );

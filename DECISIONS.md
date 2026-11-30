@@ -15,6 +15,8 @@
 | D10 | 2026-11-30 | **Zero budget for now.** Android is the primary platform and is tested on the S24 Ultra. iOS code is kept working and compiled **unsigned** on the free GitHub Actions macOS runner, but is **not installed or tested on the iPhone 11**. iOS is labelled "builds, untested on device" in the README. | No Apple Developer account and no Mac. Answers Q1. |
 | D11 | 2026-11-30 | No paid services anywhere. Distribution is via GitHub Releases (APK). Google Play ($25 one-off) is deferred. Sync (M8) targets the Supabase free tier or self-hosting only. | Zero budget. |
 
+| D12 | 2026-11-30 | **Auto-pause is off by default.** It's an opt-in setting, and when on it waits 30 s of standing still. Current pace still shows `--:--` after 10 s stopped. | Maintainer's call after the first walk test: pausing at a shoelace stop is annoying. |
+
 ## Open questions
 | ID | Question | Needed by |
 |---|---|---|

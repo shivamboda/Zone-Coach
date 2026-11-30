@@ -37,18 +37,39 @@ void main() {
     expect(splits.first.duration.inSeconds, closeTo(300, 3));
   });
 
-  test('auto-pause: standing still stops moving time after 10 s', () {
-    final t = RunTracker(startedAt: t0);
-    run(t, straightTrack(start: t0, seconds: 60));
-    // Stand still for 60 s (same position).
-    for (var i = 61; i <= 120; i++) {
+  void standStill(RunTracker t, int from, int to) {
+    for (var i = from; i <= to; i++) {
       t.tick(t0.add(s(i)));
       t.addFix(fixAt(t0.add(s(i)), northMetres: 180));
     }
+  }
+
+  test('default: no auto-pause — a 60 s stop keeps the clock running', () {
+    final t = RunTracker(startedAt: t0);
+    run(t, straightTrack(start: t0, seconds: 60));
+    standStill(t, 61, 120);
+    expect(t.isAutoPaused, isFalse);
+    expect(t.movingTime, s(120));
+    // Pace is still hidden while stopped.
+    expect(t.isStopped, isTrue);
+    expect(t.currentPaceSecPerKm, isNull);
+  });
+
+  test('opt-in auto-pause: a 20 s shoelace stop does not pause', () {
+    final t = RunTracker(startedAt: t0, autoPauseEnabled: true);
+    run(t, straightTrack(start: t0, seconds: 60));
+    standStill(t, 61, 80);
+    expect(t.isAutoPaused, isFalse);
+    expect(t.movingTime, s(80));
+  });
+
+  test('opt-in auto-pause: pauses after 30 s standing still', () {
+    final t = RunTracker(startedAt: t0, autoPauseEnabled: true);
+    run(t, straightTrack(start: t0, seconds: 60));
+    standStill(t, 61, 120);
     expect(t.isAutoPaused, isTrue);
     expect(t.elapsed, s(120));
-    expect(t.movingTime.inSeconds, inInclusiveRange(70, 72));
-    expect(t.currentPaceSecPerKm, isNull);
+    expect(t.movingTime.inSeconds, inInclusiveRange(90, 92));
   });
 
   test('slow walking in a small area is not auto-paused '
