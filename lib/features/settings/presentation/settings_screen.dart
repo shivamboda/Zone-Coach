@@ -66,10 +66,10 @@ class SettingsScreen extends ConsumerWidget {
           ),
           ListTile(
             leading: const Icon(Icons.record_voice_over_outlined),
-            title: const Text('Test voice'),
-            onTap: () => ref
-                .read(voiceOutputProvider)
-                .speak('This is how Zone Coach will sound during your run.'),
+            title: const Text('Voice'),
+            subtitle: const Text('Choose a clearer voice and speaking speed'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/voice'),
           ),
           ListTile(
             leading: const Icon(Icons.battery_alert_outlined),

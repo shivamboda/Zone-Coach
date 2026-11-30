@@ -14,6 +14,24 @@ class SavedSensor {
   bool get isSimulated => id == simulatedId;
 }
 
+/// Saved text-to-speech choices. Null fields mean "pick automatically".
+class VoicePrefs {
+  const VoicePrefs({
+    this.engine,
+    this.voiceName,
+    this.voiceLocale,
+    this.rate = defaultRate,
+  });
+
+  /// flutter_tts scale: 0.5 is the platform's normal speaking speed.
+  static const defaultRate = 0.5;
+
+  final String? engine;
+  final String? voiceName;
+  final String? voiceLocale;
+  final double rate;
+}
+
 /// Persists user preferences in the local database (key/value table).
 class SettingsRepository {
   SettingsRepository(this._db);
@@ -25,6 +43,10 @@ class SettingsRepository {
   static const _sensorNameKey = 'hr_sensor_name';
   static const _voiceKey = 'voice_enabled';
   static const _autoPauseKey = 'auto_pause_enabled';
+  static const _ttsEngineKey = 'tts_engine';
+  static const _ttsVoiceKey = 'tts_voice_name';
+  static const _ttsLocaleKey = 'tts_voice_locale';
+  static const _ttsRateKey = 'tts_rate';
 
   // ---- generic helpers ----
   Stream<String?> _watch(String key) {
@@ -88,4 +110,33 @@ class SettingsRepository {
       _watch(_autoPauseKey).map((v) => v == 'true');
   Future<bool> getAutoPause() async => await _get(_autoPauseKey) == 'true';
   Future<void> setAutoPause(bool on) => _set(_autoPauseKey, '$on');
+
+  // ---- text-to-speech voice ----
+  Future<VoicePrefs> getVoicePrefs() async => VoicePrefs(
+    engine: await _get(_ttsEngineKey),
+    voiceName: await _get(_ttsVoiceKey),
+    voiceLocale: await _get(_ttsLocaleKey),
+    rate:
+        double.tryParse(await _get(_ttsRateKey) ?? '') ??
+        VoicePrefs.defaultRate,
+  );
+
+  /// Updates only the fields given. Changing engine clears the voice.
+  Future<void> setVoicePrefs({
+    String? engine,
+    String? voiceName,
+    String? voiceLocale,
+    double? rate,
+  }) => _db.transaction(() async {
+    if (engine != null) {
+      await _set(_ttsEngineKey, engine);
+      if (voiceName == null) {
+        await _remove(_ttsVoiceKey);
+        await _remove(_ttsLocaleKey);
+      }
+    }
+    if (voiceName != null) await _set(_ttsVoiceKey, voiceName);
+    if (voiceLocale != null) await _set(_ttsLocaleKey, voiceLocale);
+    if (rate != null) await _set(_ttsRateKey, '$rate');
+  });
 }

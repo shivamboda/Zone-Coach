@@ -69,7 +69,14 @@ final routesProvider = StreamProvider(
 final locationSourceProvider = Provider<LocationSource>(
   (ref) => GeolocatorLocationSource(),
 );
-final voiceOutputProvider = Provider<VoiceOutput>((ref) => TtsVoiceOutput());
+
+/// The real text-to-speech engine (also used by Settings → Voice).
+final ttsProvider = Provider(
+  (ref) => TtsVoiceOutput(ref.watch(settingsRepositoryProvider)),
+);
+final voiceOutputProvider = Provider<VoiceOutput>(
+  (ref) => ref.watch(ttsProvider),
+);
 final bleScannerProvider = Provider((ref) => BleScanner());
 
 /// Builds the live heart-rate source for the sensor the user picked.
