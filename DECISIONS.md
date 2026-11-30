@@ -14,8 +14,10 @@
 | D9 | 2026-11-30 | Android uses a foreground service (`location\|connectedDevice`) and never requests "Allow all the time" location. | Privacy and easier store review. |
 | D10 | 2026-11-30 | **Zero budget for now.** Android is the primary platform and is tested on the S24 Ultra. iOS code is kept working and compiled **unsigned** on the free GitHub Actions macOS runner, but is **not installed or tested on the iPhone 11**. iOS is labelled "builds, untested on device" in the README. | No Apple Developer account and no Mac. Answers Q1. |
 | D11 | 2026-11-30 | No paid services anywhere. Distribution is via GitHub Releases (APK). Google Play ($25 one-off) is deferred. Sync (M8) targets the Supabase free tier or self-hosting only. | Zero budget. |
-
 | D12 | 2026-11-30 | **Auto-pause is off by default.** It's an opt-in setting, and when on it waits 30 s of standing still. Current pace still shows `--:--` after 10 s stopped. | Maintainer's call after the first walk test: pausing at a shoelace stop is annoying. |
+| D13 | 2026-11-30 | Voice: pre-rendered Kokoro (Apache-2.0) clips joined at runtime, with the phone's TTS as fallback. No on-device model. | Natural sound, small size (~20 MB for ~3,400 clips), no battery cost, offline. On-device Kokoro was too slow and buggy on phones. |
+| D14 | 2026-11-30 | Charts: `fl_chart` (MIT). | Mature, no native code, covers line charts. Simple bars stay custom. |
+| D15 | 2026-11-30 | GhostLap draws route shapes from GPS points, with no map tiles. | No network, no API keys, no cost, privacy. |
 
 ## Open questions
 | ID | Question | Needed by |

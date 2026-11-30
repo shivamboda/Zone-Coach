@@ -21,6 +21,11 @@ import '../../recovery/domain/recovery_test.dart';
 import '../../zone_coach/domain/coach_phrases.dart';
 import '../../zone_coach/domain/hr_zones.dart';
 import '../../zone_coach/domain/zone_coach.dart';
+import '../../ghostlap/data/route_repository.dart';
+import '../../ghostlap/domain/ghost.dart';
+import '../../ghostlap/domain/ghost_phrases.dart';
+import '../../ghostlap/domain/route_geometry.dart';
+import '../../../core/utils/formatters.dart';
 
 enum RunPhase { idle, starting, running, paused, finished }
 
@@ -52,6 +57,7 @@ class LiveRunState {
     this.currentZone,
     this.zoneStatus = ZoneStatus.unknown,
     this.recovery,
+    this.ghost,
   });
 
   final RunPhase phase;
@@ -81,6 +87,9 @@ class LiveRunState {
   /// The recovery test in progress, if any.
   final RecoveryLive? recovery;
 
+  /// The ghost being raced, if any.
+  final GhostLive? ghost;
+
   bool get isActive => phase == RunPhase.running || phase == RunPhase.paused;
 }
 
@@ -100,6 +109,19 @@ class RecoveryLive {
   final int startHr;
   final int? currentHr;
   final int? hr60;
+}
+
+/// Live view of the GhostLap race.
+@immutable
+class GhostLive {
+  const GhostLive({required this.label, this.gapSeconds, this.gapMetres});
+
+  /// e.g. "Tue 24 Nov".
+  final String label;
+
+  /// Positive = ahead of the ghost.
+  final int? gapSeconds;
+  final int? gapMetres;
 }
 
 typedef HeartRateFactory = HeartRateProvider? Function(SavedSensor? sensor);
@@ -126,6 +148,7 @@ class RunSessionController {
     required SettingsRepository settings,
     required VoiceOutput voice,
     required HeartRateFactory heartRateFactory,
+    RouteRepository? routes,
     DateTime Function()? clock,
     PeriodicTimerFactory? timerFactory,
     this.saveEvery = 5,
@@ -134,6 +157,7 @@ class RunSessionController {
        _settings = settings,
        _voice = voice,
        _hrFactory = heartRateFactory,
+       _routes = routes,
        _clock = clock ?? DateTime.now,
        _timerFactory = timerFactory ?? Timer.periodic {
     announcer = AnnouncementQueue(voice, clock: _clock);
@@ -144,6 +168,7 @@ class RunSessionController {
   final SettingsRepository _settings;
   final VoiceOutput _voice;
   final HeartRateFactory _hrFactory;
+  final RouteRepository? _routes;
   final DateTime Function() _clock;
   final PeriodicTimerFactory _timerFactory;
 
@@ -159,6 +184,15 @@ class RunSessionController {
   HrZones? _zones;
   ZoneCoach? _coach;
   RecoveryTest? _recovery;
+
+  // GhostLap
+  GhostSettings _ghostSettings = const GhostSettings();
+  GhostRacer? _racer;
+  String? _ghostLabel;
+  bool _ghostDetectTried = false;
+  final _path = <LatLon>[];
+  int _intervalHrSum = 0;
+  int _intervalHrCount = 0;
   bool _saidOneMinute = false;
 
   /// The last 30 s of heart-rate readings (recovery test start HR).
@@ -270,6 +304,23 @@ class RunSessionController {
         ),
       );
     }
+    // GhostLap: a run picked by the user is raced from the start; otherwise
+    // the route is auto-detected after 300 m.
+    _ghostSettings = await _settings.getGhostSettings();
+    _racer = null;
+    _ghostLabel = null;
+    _ghostDetectTried = false;
+    _path.clear();
+    _intervalHrSum = 0;
+    _intervalHrCount = 0;
+    final picked = _ghostSettings.nextRunId;
+    if (picked != null) {
+      await _settings.setGhostNextRun(null);
+      if (_ghostSettings.enabled) {
+        _ghostDetectTried = true;
+        unawaited(_loadGhostRun(picked, isBest: false));
+      }
+    }
     _log.info('Run $runId started');
     return StartProblem.none;
   }
@@ -306,7 +357,97 @@ class RunSessionController {
         ),
       );
     }
+    if (decision.accepted && state.value.phase == RunPhase.running) {
+      _path.add((fix.latitude, fix.longitude));
+      _updateGhost(t, fix.timestamp);
+    }
     _publishFromTracker(lastSplit: split);
+  }
+
+  // -------------------------------------------------------------- GhostLap
+
+  void _updateGhost(RunTracker t, DateTime at) {
+    final g = _ghostSettings;
+    if (!g.enabled || _routes == null) return;
+    final racer = _racer;
+    if (racer == null) {
+      // After 300 m, check whether this run follows a known route.
+      if (!_ghostDetectTried && t.distanceM >= 300) {
+        _ghostDetectTried = true;
+        unawaited(_autoDetectGhost());
+      }
+      return;
+    }
+    final elapsed = at.difference(t.startedAt);
+    final c = racer.update(
+      distanceM: t.distanceM,
+      elapsed: elapsed,
+      avgHrLastInterval: _intervalHrCount == 0
+          ? null
+          : (_intervalHrSum / _intervalHrCount).round(),
+    );
+    if (c != null) {
+      _intervalHrSum = 0;
+      _intervalHrCount = 0;
+      if (g.sayGap || g.sayHr) {
+        announcer.add(
+          Announcement.of(
+            GhostPhrases.comparison(
+              c,
+              includeGap: g.sayGap,
+              includeHr: g.sayHr,
+            ),
+            key: 'ghost',
+          ),
+        );
+      }
+    }
+    if (racer.checkBeatGhost(distanceM: t.distanceM, elapsed: elapsed)) {
+      announcer.add(
+        Announcement.of(GhostPhrases.pb(), priority: AnnouncementPriority.high),
+      );
+    }
+  }
+
+  Future<void> _autoDetectGhost() async {
+    final routes = _routes;
+    if (routes == null) return;
+    try {
+      final routeId = await routes.detectRoute(List.of(_path));
+      if (routeId == null || _racer != null || !state.value.isActive) return;
+      final choice = _ghostSettings.raceBest
+          ? GhostChoice.best
+          : GhostChoice.last;
+      final run = await routes.ghostRun(routeId, choice);
+      if (run == null || run.id == _runId) return;
+      await _loadGhostRun(run.id, isBest: _ghostSettings.raceBest);
+    } catch (e, st) {
+      _log.warning('Ghost auto-detect failed', e, st);
+    }
+  }
+
+  Future<void> _loadGhostRun(String runId, {required bool isBest}) async {
+    final routes = _routes;
+    if (routes == null) return;
+    final ghost = await routes.loadGhost(runId);
+    final run = await routes.getRun(runId);
+    if (ghost == null || run == null || !state.value.isActive) return;
+    _racer = GhostRacer(
+      ghost: ghost,
+      intervalM: _ghostSettings.intervalM.toDouble(),
+    );
+    _ghostLabel = Fmt.shortDate(run.startedAt);
+    announcer.add(
+      Announcement.of(
+        GhostPhrases.racing(
+          ghostDate: run.startedAt,
+          now: _clock(),
+          isBest: isBest,
+        ),
+        priority: AnnouncementPriority.high,
+      ),
+    );
+    _publishFromTracker();
   }
 
   void _onHr(HrSample s) {
@@ -326,6 +467,8 @@ class RunSessionController {
         source: s.source,
       ),
     );
+    _intervalHrSum += s.bpm;
+    _intervalHrCount++;
     _recentHr.add((s.timestamp, s.bpm));
     final cutoff = s.timestamp.subtract(const Duration(seconds: 30));
     _recentHr.removeWhere((r) => r.$1.isBefore(cutoff));
@@ -536,6 +679,16 @@ class RunSessionController {
     await _teardownStreams();
     await _save();
     await _recorder.complete(runId, now);
+    // Group the run with earlier runs on the same course (for GhostLap).
+    final routes = _routes;
+    if (routes != null) {
+      unawaited(
+        routes.assignRoute(runId).catchError((Object e) {
+          _log.warning('Route matching failed: $e');
+          return null;
+        }),
+      );
+    }
     _publishFromTracker(phase: RunPhase.finished);
     announcer.add(
       Announcement.of(
@@ -649,6 +802,13 @@ class RunSessionController {
       zoneStatus: stale
           ? ZoneStatus.unknown
           : (_coach?.status ?? ZoneStatus.unknown),
+      ghost: _ghostLabel == null
+          ? null
+          : GhostLive(
+              label: _ghostLabel!,
+              gapSeconds: _racer?.latest?.gapSeconds,
+              gapMetres: _racer?.latest?.gapMetres,
+            ),
       recovery: _recovery == null
           ? null
           : RecoveryLive(

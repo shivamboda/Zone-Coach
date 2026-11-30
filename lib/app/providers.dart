@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/database/app_database.dart';
 import '../features/ghostlap/data/route_repository.dart';
+import '../features/history/data/export_service.dart';
 import '../features/history/data/run_repository.dart';
 import '../features/recovery/data/recovery_repository.dart';
 import '../features/run_session/application/run_session_controller.dart';
@@ -92,6 +93,10 @@ final heartRateFactoryProvider = Provider<HeartRateFactory>(
 
 // ------------------------------------------------------------ run session
 
+final exportServiceProvider = Provider(
+  (ref) => ExportService(ref.watch(databaseProvider)),
+);
+
 final runRecorderProvider = Provider(
   (ref) => RunRecorder(ref.watch(databaseProvider)),
 );
@@ -105,6 +110,7 @@ final runSessionProvider = Provider<RunSessionController>((ref) {
     settings: ref.watch(settingsRepositoryProvider),
     voice: ref.watch(voiceOutputProvider),
     heartRateFactory: ref.watch(heartRateFactoryProvider),
+    routes: ref.watch(routeRepositoryProvider),
     clock: ref.watch(clockProvider),
   );
   ref.onDispose(c.dispose);
@@ -113,6 +119,9 @@ final runSessionProvider = Provider<RunSessionController>((ref) {
 
 final savedSensorProvider = StreamProvider(
   (ref) => ref.watch(settingsRepositoryProvider).watchSensor(),
+);
+final ghostSettingsProvider = StreamProvider(
+  (ref) => ref.watch(settingsRepositoryProvider).watchGhostSettings(),
 );
 final zoneSettingsProvider = StreamProvider(
   (ref) => ref.watch(settingsRepositoryProvider).watchZoneSettings(),

@@ -134,4 +134,59 @@ class SettingsRepository {
 
   /// 0 turns Zone Coach off.
   Future<void> setTargetZone(int zone) => _set(_targetZoneKey, '$zone');
+
+  // ---- GhostLap ----
+  static const _ghostOnKey = 'ghost_enabled';
+  static const _ghostChoiceKey = 'ghost_choice';
+  static const _ghostIntervalKey = 'ghost_interval_m';
+  static const _ghostGapKey = 'ghost_say_gap';
+  static const _ghostHrKey = 'ghost_say_hr';
+  static const _ghostNextRunKey = 'ghost_next_run';
+
+  Future<GhostSettings> _readGhost() async => GhostSettings(
+    enabled: await _get(_ghostOnKey) != 'false',
+    raceBest: await _get(_ghostChoiceKey) != 'last',
+    intervalM: int.tryParse(await _get(_ghostIntervalKey) ?? '') ?? 500,
+    sayGap: await _get(_ghostGapKey) != 'false',
+    sayHr: await _get(_ghostHrKey) != 'false',
+    nextRunId: await _get(_ghostNextRunKey),
+  );
+
+  Future<GhostSettings> getGhostSettings() => _readGhost();
+  Stream<GhostSettings> watchGhostSettings() =>
+      _db.select(_db.appSettings).watch().asyncMap((_) => _readGhost());
+
+  Future<void> setGhostEnabled(bool on) => _set(_ghostOnKey, '$on');
+  Future<void> setGhostRaceBest(bool best) =>
+      _set(_ghostChoiceKey, best ? 'best' : 'last');
+  Future<void> setGhostInterval(int m) => _set(_ghostIntervalKey, '$m');
+  Future<void> setGhostSayGap(bool on) => _set(_ghostGapKey, '$on');
+  Future<void> setGhostSayHr(bool on) => _set(_ghostHrKey, '$on');
+
+  /// Race this specific run next time (cleared once a run starts).
+  Future<void> setGhostNextRun(String? runId) =>
+      runId == null ? _remove(_ghostNextRunKey) : _set(_ghostNextRunKey, runId);
+}
+
+/// GhostLap preferences.
+class GhostSettings {
+  const GhostSettings({
+    this.enabled = true,
+    this.raceBest = true,
+    this.intervalM = 500,
+    this.sayGap = true,
+    this.sayHr = true,
+    this.nextRunId,
+  });
+
+  final bool enabled;
+
+  /// Race the fastest previous run (true) or the most recent (false).
+  final bool raceBest;
+  final int intervalM;
+  final bool sayGap;
+  final bool sayHr;
+
+  /// A specific run the user picked to race next.
+  final String? nextRunId;
 }

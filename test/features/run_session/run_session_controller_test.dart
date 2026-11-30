@@ -8,6 +8,7 @@ import 'package:zone_coach/features/run_session/application/run_session_controll
 import 'package:zone_coach/features/run_session/data/run_recorder.dart';
 import 'package:zone_coach/features/run_session/domain/run_tracker.dart';
 import 'package:zone_coach/features/settings/data/settings_repository.dart';
+import 'package:zone_coach/features/ghostlap/data/route_repository.dart';
 import 'package:zone_coach/sensors/heart_rate/heart_rate_provider.dart';
 import 'package:zone_coach/sensors/location/location_fix.dart';
 import 'package:zone_coach/sensors/location/location_source.dart';
@@ -82,6 +83,7 @@ void main() {
     settings: settings,
     voice: voice,
     heartRateFactory: (s) => withSensor ? hr : null,
+    routes: RouteRepository(db),
     clock: () => now,
     timerFactory: (_, _) => NoopTimer(),
   );
@@ -319,6 +321,76 @@ void main() {
     expect(c.startRecovery(RecoveryMode.active), isFalse);
   });
 
+  group('GhostLap', () {
+    /// Records a 1.2 km run north from the same start, at [secPerKm] pace.
+    Future<String?> recordRun(DateTime start, double secPerKm, int bpm) async {
+      now = start;
+      await c.start();
+      final speed = 1000 / secPerKm;
+      final secs = (1200 / speed).ceil();
+      for (var i = 1; i <= secs; i++) {
+        now = start.add(Duration(seconds: i));
+        location.fixes.add(fixAt(now, northMetres: i * speed));
+        hr.emit(bpm, now);
+        await pumpEventQueue();
+        c.tick();
+      }
+      final id = await c.stop();
+      // Route matching runs in the background after stop.
+      await pumpEventQueue(times: 200);
+      c.reset();
+      return id;
+    }
+
+    test(
+      'two runs on a course make a route; the third races the ghost',
+      () async {
+        c = build();
+        await recordRun(DateTime(2026, 11, 24, 18), 300, 160);
+        expect(await db.select(db.routes).get(), isEmpty);
+        await recordRun(DateTime(2026, 11, 26, 18), 310, 158);
+        final routes = await db.select(db.routes).get();
+        expect(routes, hasLength(1));
+        final runs = await db.select(db.runs).get();
+        expect(runs.every((r) => r.routeId == routes.single.id), isTrue);
+
+        voice.spoken.clear();
+        voice.clipsPlayed.clear();
+        // Third run: 4:50/km, faster than the best (5:00/km on Tue 24 Nov).
+        await recordRun(DateTime(2026, 11, 30, 18), 290, 150);
+        expect(voice.spoken, contains('Racing your best time on this route.'));
+        final ahead = voice.spoken.where(
+          (s) => s.contains('ahead of your ghost'),
+        );
+        expect(ahead, isNotEmpty, reason: voice.spoken.join(' | '));
+        expect(
+          voice.spoken,
+          contains(contains('heart rate is 10 beats lower')),
+        );
+      },
+    );
+
+    test('a picked run is raced from the start, then cleared', () async {
+      c = build();
+      final first = await recordRun(DateTime(2026, 11, 24, 18), 300, 160);
+      await settings.setGhostNextRun(first);
+      voice.spoken.clear();
+      await recordRun(DateTime(2026, 11, 28, 18), 320, 150);
+      expect(voice.spoken, contains(startsWith('Racing your ghost from')));
+      expect(voice.spoken, contains(contains('behind your ghost')));
+      expect((await settings.getGhostSettings()).nextRunId, isNull);
+    });
+
+    test('GhostLap off: no ghost announcements', () async {
+      c = build();
+      final first = await recordRun(DateTime(2026, 11, 24, 18), 300, 160);
+      await settings.setGhostNextRun(first);
+      await settings.setGhostEnabled(false);
+      voice.spoken.clear();
+      await recordRun(DateTime(2026, 11, 28, 18), 320, 150);
+      expect(voice.spoken.where((s) => s.contains('ghost')), isEmpty);
+    });
+  });
   test('GPS quality is reported in state', () async {
     c = build();
     await c.start();

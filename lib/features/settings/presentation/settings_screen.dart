@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/providers.dart';
 import '../../../core/design_system/tokens.dart';
 import '../../run_session/domain/spoken.dart';
+import '../data/settings_repository.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -17,6 +18,8 @@ class SettingsScreen extends ConsumerWidget {
     final voiceOn = ref.watch(voiceEnabledProvider).value ?? true;
     final autoPause = ref.watch(autoPauseProvider).value ?? false;
     final zoneSettings = ref.watch(zoneSettingsProvider).value;
+    final ghost =
+        ref.watch(ghostSettingsProvider).value ?? const GhostSettings();
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -102,6 +105,59 @@ class SettingsScreen extends ConsumerWidget {
             onTap: () => ref.read(locationSourceProvider).openAppSettings(),
           ),
           const SizedBox(height: AppSpacing.lg),
+          const _Header('GhostLap'),
+          SwitchListTile(
+            secondary: const Icon(Icons.blur_on_rounded),
+            title: const Text('Race your ghost'),
+            subtitle: const Text('On routes you\'ve run before'),
+            value: ghost.enabled,
+            onChanged: (v) =>
+                ref.read(settingsRepositoryProvider).setGhostEnabled(v),
+          ),
+          ListTile(
+            leading: const Icon(Icons.emoji_events_outlined),
+            title: const Text('Ghost to race'),
+            trailing: SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(value: true, label: Text('Best')),
+                ButtonSegment(value: false, label: Text('Last')),
+              ],
+              selected: {ghost.raceBest},
+              onSelectionChanged: (s) => ref
+                  .read(settingsRepositoryProvider)
+                  .setGhostRaceBest(s.first),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.straighten_rounded),
+            title: const Text('Update every'),
+            trailing: SegmentedButton<int>(
+              segments: const [
+                ButtonSegment(value: 250, label: Text('250 m')),
+                ButtonSegment(value: 500, label: Text('500 m')),
+                ButtonSegment(value: 1000, label: Text('1 km')),
+              ],
+              selected: {ghost.intervalM},
+              onSelectionChanged: (s) => ref
+                  .read(settingsRepositoryProvider)
+                  .setGhostInterval(s.first),
+            ),
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.timer_outlined),
+            title: const Text('Say time ahead or behind'),
+            value: ghost.sayGap,
+            onChanged: (v) =>
+                ref.read(settingsRepositoryProvider).setGhostSayGap(v),
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.favorite_border),
+            title: const Text('Compare heart rate'),
+            value: ghost.sayHr,
+            onChanged: (v) =>
+                ref.read(settingsRepositoryProvider).setGhostSayHr(v),
+          ),
+          const SizedBox(height: AppSpacing.lg),
           const _Header('Your data'),
           const ListTile(
             leading: Icon(Icons.lock_outline),
@@ -110,6 +166,12 @@ class SettingsScreen extends ConsumerWidget {
               'No account, no cloud and no analytics. Your runs and heart-rate '
               'data never leave this device.',
             ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.ios_share_rounded),
+            title: const Text('Export all data'),
+            subtitle: const Text('Runs and recovery tests as CSV files'),
+            onTap: () => ref.read(exportServiceProvider).shareAllCsv(),
           ),
           ListTile(
             leading: Icon(Icons.delete_forever, color: theme.colorScheme.error),

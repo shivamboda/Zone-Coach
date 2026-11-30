@@ -1,5 +1,25 @@
 # Development Log
 
+## 2026-11-30 — Milestones 4 & 5: Recovery Tracker and GhostLap (code complete, awaiting run tests)
+**Recovery Tracker**
+- Method: start HR = peak of the last 10 s; 60/120 s = median of readings within ±3 s; missing data is never filled in; incomplete tests are excluded from trends. Active and passive tests are kept separate.
+- In-run "Recovery test" button → passive/active → countdown panel, 1-minute call-out, spoken result. Zone cues pause during the test.
+- Recovery tab: latest result vs average, personal bests, trend chart (fl_chart), week/month/all-time averages, list. Detail screen: HR curve over the test vs personal best.
+
+**GhostLap**
+- Route matching: start within 150 m, length within ±15 % (using the filtered run distance), ≥ 85 % of points within a 35 m corridor *in both directions*. Tolerates GPS noise and a ~20 m sideways shift.
+- Routes are created automatically when two runs match; later runs join them.
+- Ghost alignment by distance covered (time-at-distance interpolation), so GPS drift largely cancels.
+- Live: auto-detects the route after 300 m (or races a run picked in Route details), says the gap and heart-rate difference every 250/500/1000 m, and announces a "new personal best on this route". Live ghost card on screen.
+- Routes tab with route shapes drawn from GPS (no map service), route detail with attempts ranked, PB, rename, "Race your best" / race any attempt.
+- Settings: on/off, best vs last, interval, which comparisons to speak.
+- ~900 new natural-voice clips.
+
+**Known gaps**
+- Route matching runs after each run; with many long runs it may take a few seconds (fine for now).
+- Saved-run splits use wall-clock time (pauses lengthen a split).
+- No map tiles (deliberate: privacy and zero cost).
+
 ## 2026-11-30 — Milestone 3: Zone Coach (code complete, awaiting run test)
 **Done**
 - Zones: 5 zones as % of max HR. Max from a measured value, or the Tanaka estimate from age (labelled "estimated").

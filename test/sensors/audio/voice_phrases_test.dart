@@ -31,7 +31,8 @@ void main() {
   });
 
   test('catalogue size stays reasonable (app download size)', () {
-    expect(catalogue.length, inInclusiveRange(2000, 3000));
+    // ~3,400 clips ≈ 20 MB. Raise deliberately if new features need more.
+    expect(catalogue.length, inInclusiveRange(2000, 4000));
   });
 
   group('every clip an announcement asks for exists', () {

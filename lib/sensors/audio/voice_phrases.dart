@@ -64,6 +64,28 @@ abstract final class VoicePhrases {
   static String drop1Key(int n) => 'rec_drop1_$n';
   static String drop2Key(int n) => 'rec_drop2_$n';
 
+  // ---- GhostLap ----
+  static const ghostFixed = <String, String>{
+    'ghost_level': 'Level with your ghost.',
+    'ghost_pick_up': 'Pick it up!',
+    'ghost_hr_same': 'Same heart rate as last time.',
+    'ghost_racing_best': 'Racing your best time on this route.',
+    'ghost_racing_earlier': 'Racing your ghost from an earlier run.',
+    'ghost_pb': 'New personal best on this route!',
+  };
+  static const weekdays = [
+    'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', //
+    'sunday',
+  ];
+  static const maxGhostGapS = 300;
+  static const maxGhostHrDiff = 40;
+  static String ghostAheadKey(int s) => 'ghost_ahead_$s';
+  static String ghostBehindKey(int s) => 'ghost_behind_$s';
+  static String ghostHrLowerKey(int n) => 'ghost_hr_lower_$n';
+  static String ghostHrHigherKey(int n) => 'ghost_hr_higher_$n';
+  static String ghostRacingDayKey(int weekday) =>
+      'ghost_racing_${weekdays[weekday - 1]}';
+
   static String zoneBackKey(int zone) => 'zone_back_$zone';
   static String zoneTargetKey(int zone) => 'zone_target_$zone';
   static String zoneStreakKey(int minutes) => 'zone_streak_$minutes';
@@ -82,7 +104,22 @@ abstract final class VoicePhrases {
 
   /// Every clip key → the exact text the voice model should say.
   static Map<String, String> catalogue() {
-    final c = <String, String>{...fixed, ...recoveryFixed};
+    final c = <String, String>{...fixed, ...recoveryFixed, ...ghostFixed};
+    for (var s = 1; s <= maxGhostGapS; s++) {
+      final secs = '${words(s)} ${s == 1 ? 'second' : 'seconds'}';
+      c[ghostAheadKey(s)] = 'You\'re $secs ahead of your ghost.';
+      c[ghostBehindKey(s)] = 'You\'re $secs behind your ghost.';
+    }
+    for (var n = 1; n <= maxGhostHrDiff; n++) {
+      final beats = '${words(n)} ${n == 1 ? 'beat' : 'beats'}';
+      c[ghostHrLowerKey(n)] = 'And your heart rate is $beats lower.';
+      c[ghostHrHigherKey(n)] = 'And your heart rate is $beats higher.';
+    }
+    for (var d = 1; d <= 7; d++) {
+      final day = weekdays[d - 1];
+      c[ghostRacingDayKey(d)] =
+          'Racing your ghost from ${day[0].toUpperCase()}${day.substring(1)}.';
+    }
     for (var n = 0; n <= maxDrop60; n++) {
       c[drop1Key(n)] =
           'Your heart rate dropped ${words(n)} '

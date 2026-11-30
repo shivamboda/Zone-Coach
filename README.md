@@ -2,9 +2,9 @@
 
 An open-source, privacy-first running companion that **talks to you through your earbuds**, built around the screenless **Google Fitbit Air**. It also works with any standard Bluetooth heart-rate strap.
 
-> ⚠️ **Early development.** Milestone 1 (foundation) is done. Run recording is not available yet. See the [roadmap](docs/FEASIBILITY_REPORT.md#9-roadmap-milestones).
+> ⚠️ **Beta.** Run recording, Zone Coach, the Recovery Tracker and GhostLap are built. Run recording and live Fitbit Air heart rate are tested on a Samsung Galaxy S24 Ultra. The other features are covered by automated tests and are being tested on real runs. Progress: [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md).
 
-## Planned features
+## Features (all built; on-device testing in progress)
 - **Zone coaching**: spoken cues keep you in your chosen heart-rate zone, with smoothing and cooldowns so it doesn't nag.
 - **Heart Rate Recovery Tracker**: measures how far your heart rate drops 1 and 2 minutes after a hard effort, and tracks it over time.
 - **GhostLap**: race your previous run on the same route, with updates in your earbuds every 500 m.

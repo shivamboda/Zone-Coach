@@ -1,3 +1,7 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -51,6 +55,8 @@ class PreRunView extends ConsumerWidget {
         const SizedBox(height: AppSpacing.sm),
         _ZoneCoachTile(hasSensor: sensor != null),
         const SizedBox(height: AppSpacing.sm),
+        const _GhostTile(),
+        const SizedBox(height: AppSpacing.sm),
         _SetupTile(
           icon: voiceOn ? Icons.headphones_rounded : Icons.headset_off_rounded,
           iconColor: voiceOn ? theme.colorScheme.primary : muted,
@@ -73,6 +79,15 @@ class PreRunView extends ConsumerWidget {
   }
 
   Future<void> _start(BuildContext context, WidgetRef ref) async {
+    // Android 13+: ask once so the "recording your run" notification shows.
+    if (!kIsWeb && Platform.isAndroid) {
+      try {
+        await const MethodChannel('zone_coach/system')
+            .invokeMethod<void>('requestNotificationPermission');
+      } catch (_) {
+        // Not fatal: recording works without the visible notification.
+      }
+    }
     final problem = await ref.read(runSessionProvider).start();
     if (!context.mounted || problem == StartProblem.none) return;
     final location = ref.read(locationSourceProvider);
@@ -247,6 +262,65 @@ class _ZoneCoachTile extends ConsumerWidget {
                 ],
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// GhostLap status before the run: auto, a picked run, or off.
+class _GhostTile extends ConsumerWidget {
+  const _GhostTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final g = ref.watch(ghostSettingsProvider).value;
+    final enabled = g?.enabled ?? true;
+    final picked = g?.nextRunId;
+    final subtitle = !enabled
+        ? 'Off'
+        : picked != null
+        ? 'Racing a run you picked'
+        : 'Races you automatically on known routes';
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm + 4,
+        ),
+        child: Row(
+          children: [
+            IconTile(
+              icon: Icons.blur_on_rounded,
+              color: enabled ? theme.colorScheme.primary : muted,
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('GhostLap', style: theme.textTheme.titleMedium),
+                  Text(
+                    subtitle,
+                    style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+                  ),
+                ],
+              ),
+            ),
+            if (picked != null && enabled)
+              TextButton(
+                onPressed: () =>
+                    ref.read(settingsRepositoryProvider).setGhostNextRun(null),
+                child: const Text('Clear'),
+              ),
+            Switch(
+              value: enabled,
+              onChanged: (v) =>
+                  ref.read(settingsRepositoryProvider).setGhostEnabled(v),
+            ),
           ],
         ),
       ),

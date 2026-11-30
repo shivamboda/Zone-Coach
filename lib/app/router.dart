@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/dashboard/presentation/home_screen.dart';
+import '../features/ghostlap/presentation/route_detail_screen.dart';
 import '../features/ghostlap/presentation/routes_screen.dart';
 import '../features/history/presentation/history_screen.dart';
 import '../features/recovery/presentation/recovery_detail_screen.dart';
@@ -32,6 +33,11 @@ GoRouter buildRouter() => GoRouter(
       path: '/recovery/:id',
       builder: (_, state) =>
           RecoveryDetailScreen(id: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/routes/:id',
+      builder: (_, state) =>
+          RouteDetailScreen(routeId: state.pathParameters['id']!),
     ),
     GoRoute(path: '/zones', builder: (_, _) => const ZonesScreen()),
     GoRoute(path: '/sensors', builder: (_, _) => const SensorPickerScreen()),

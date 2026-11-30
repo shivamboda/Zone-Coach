@@ -8,6 +8,7 @@ import '../../../sensors/heart_rate/heart_rate_provider.dart';
 import '../application/run_session_controller.dart';
 import '../domain/run_tracker.dart';
 import 'widgets/hr_badge.dart';
+import '../../ghostlap/presentation/ghost_card.dart';
 import '../../recovery/presentation/recovery_live_panel.dart';
 import '../../zone_coach/presentation/zone_bar.dart';
 
@@ -51,6 +52,10 @@ class LiveRunView extends StatelessWidget {
               child: Column(
                 children: [
                   _StatusRow(state: s),
+                  if (s.ghost != null) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    GhostCard(ghost: s.ghost!),
+                  ],
                   const Spacer(),
                   AnimatedSwitcher(
                     duration: const Duration(milliseconds: 250),

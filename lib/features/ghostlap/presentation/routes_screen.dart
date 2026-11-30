@@ -1,11 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/design_system/components.dart';
+import '../../../core/design_system/tokens.dart';
 import '../../../core/utils/formatters.dart';
+import '../data/route_repository.dart';
+import '../domain/route_geometry.dart';
+import 'route_shape.dart';
 
-/// GhostLap home: the routes you have run more than once.
+final routeShapeProvider = FutureProvider.autoDispose
+    .family<List<LatLon>, String>(
+      (ref, routeId) => ref.watch(routeRepositoryProvider).routeShape(routeId),
+    );
+
+/// GhostLap home: the courses you've run more than once.
 class RoutesScreen extends ConsumerWidget {
   const RoutesScreen({super.key});
 
@@ -22,25 +32,95 @@ class RoutesScreen extends ConsumerWidget {
                 icon: Icons.route_outlined,
                 title: 'No routes yet',
                 message:
-                    'Run the same course twice and it appears here. '
-                    'Next time, you race your previous run, with updates '
-                    'in your earbuds every 500 m.',
+                    'Run the same course twice and it appears here. Next '
+                    'time you run it, you race your ghost — your previous '
+                    'run — with updates in your earbuds every 500 m.',
               )
-            : ListView.separated(
-                itemCount: list.length,
-                separatorBuilder: (_, _) => const Divider(),
-                itemBuilder: (_, i) {
-                  final r = list[i];
-                  return ListTile(
-                    leading: const Icon(Icons.route),
-                    title: Text(r.route.name),
-                    subtitle: Text(
-                      '${Fmt.km(r.route.distanceM)} km · '
-                      '${r.runCount} ${r.runCount == 1 ? 'run' : 'runs'}',
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  0,
+                  AppSpacing.md,
+                  AppSpacing.xl,
+                ),
+                children: [
+                  Text(
+                    'Routes are detected automatically. Start running one and '
+                    'your ghost joins you after the first 300 m.',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
-                  );
-                },
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  for (final r in list) _RouteCard(item: r),
+                ],
               ),
+      ),
+    );
+  }
+}
+
+class _RouteCard extends ConsumerWidget {
+  const _RouteCard({required this.item});
+  final RouteWithCount item;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final shape = ref.watch(routeShapeProvider(item.route.id)).value;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Card(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadii.card),
+          onTap: () => context.push('/routes/${item.route.id}'),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Row(
+              children: [
+                Container(
+                  width: 72,
+                  height: 72,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: shape == null
+                      ? null
+                      : RouteShape(path: shape, strokeWidth: 2.5),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(item.route.name, style: theme.textTheme.titleMedium),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${Fmt.km(item.route.distanceM)} km · '
+                        '${item.runCount} ${item.runCount == 1 ? 'run' : 'runs'}',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      if (item.bestTimeMs != null) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        StatusBadge(
+                          label: 'BEST ${Fmt.duration(item.bestTimeMs!)}',
+                          color: theme.colorScheme.primary,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
