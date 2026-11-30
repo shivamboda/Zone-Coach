@@ -1,0 +1,29 @@
+name: Device compatibility report
+description: Tell us how the app works with your phone or heart-rate sensor
+labels: [device-report]
+body:
+  - type: input
+    id: phone
+    attributes:
+      label: Phone model and OS version
+    validations:
+      required: true
+  - type: input
+    id: sensor
+    attributes:
+      label: Heart-rate sensor (model and firmware, if known)
+    validations:
+      required: true
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What worked?
+      options:
+        - label: Sensor connected
+        - label: Heart rate kept updating with the screen locked
+        - label: Voice cues played through earbuds with the screen locked
+        - label: GPS recorded the full run
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes (run length, drop-outs, accuracy against a chest strap, ...)

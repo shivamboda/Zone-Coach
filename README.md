@@ -1,0 +1,55 @@
+# Stride Companion
+
+*Working name.* An open-source, privacy-first running companion that **talks to you through your earbuds**, built around the screenless **Google Fitbit Air**. It also works with any standard Bluetooth heart-rate strap.
+
+> ⚠️ **Early development.** Milestone 1 (foundation) is done. Run recording is not available yet. See the [roadmap](docs/FEASIBILITY_REPORT.md#9-roadmap-milestones).
+
+## Planned features
+- **Zone Coach**: spoken cues keep you in your chosen heart-rate zone, with smoothing and cooldowns so it doesn't nag.
+- **Heart Rate Recovery Tracker**: measures how far your heart rate drops 1 and 2 minutes after a hard effort, and tracks it over time.
+- **GhostLap**: race your previous run on the same route, with updates in your earbuds every 500 m.
+
+## How it gets your heart rate
+In the Google Health app: **Connections → Fitbit Air → Share heart rate** (we recommend turning **Always visible** on). The band then acts like a standard Bluetooth heart-rate sensor. No Fitbit account or cloud API is involved. Health Connect and Apple Health only receive Fitbit data about 3 hours late, so they can't be used for live coaching. Details: [docs/FEASIBILITY_REPORT.md](docs/FEASIBILITY_REPORT.md).
+
+## Platform status
+| Platform | Status |
+|---|---|
+| Android | Primary target. Tested on a Samsung Galaxy S24 Ultra. |
+| iOS | Builds in CI (unsigned). **Not tested on a device yet.** |
+
+## Privacy
+Everything stays on your phone. There is no account and no analytics. See [PRIVACY.md](PRIVACY.md).
+
+## Build it yourself
+Requirements: [Flutter](https://docs.flutter.dev/get-started/install) (stable channel), JDK 17+, and the Android SDK. iOS builds need macOS with Xcode.
+
+```bash
+git clone <this repo>
+cd <repo folder>
+flutter pub get
+flutter test          # run the automated tests
+flutter run           # with an Android phone connected over USB
+```
+
+If you change files in `lib/core/database/`, regenerate the database code:
+
+```bash
+dart run build_runner build
+```
+
+## Project layout
+```
+lib/app/            app widget, navigation, dependency injection
+lib/core/           design system, database, logging, utilities
+lib/features/       one folder per feature (dashboard, run_session, ghostlap, recovery, history, settings)
+test/               automated tests (mirrors lib/)
+docs/               feasibility report, device test log
+```
+Decisions and open questions: [DECISIONS.md](DECISIONS.md). Progress: [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md).
+
+## Contributing
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Licence
+[MIT](LICENSE). Not affiliated with Google or Fitbit. Fitbit is a trademark of Google LLC.
