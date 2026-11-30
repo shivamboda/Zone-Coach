@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/formatters.dart';
@@ -26,6 +27,8 @@ class RunListTile extends StatelessWidget {
         '${Fmt.duration(run.movingTimeMs)} · $pace /km'
         '${run.avgHr != null ? ' · ${run.avgHr} bpm' : ''}',
       ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => context.push('/runs/${run.id}'),
     );
   }
 }

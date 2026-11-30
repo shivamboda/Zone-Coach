@@ -4,21 +4,45 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zone_coach/app/app.dart';
 import 'package:zone_coach/app/providers.dart';
 import 'package:zone_coach/core/database/app_database.dart';
+import 'package:zone_coach/features/run_session/application/run_session_controller.dart';
+import 'package:zone_coach/features/run_session/data/run_recorder.dart';
+import 'package:zone_coach/features/settings/data/settings_repository.dart';
 
+import '../features/run_session/run_session_controller_test.dart'
+    show FakeLocation, NoopTimer;
+import '../features/run_session/spoken_and_queue_test.dart' show FakeVoice;
 import '../support/test_database.dart';
 
 void main() {
   late AppDatabase db;
+  late FakeLocation location;
 
-  setUp(() => db = newTestDatabase());
+  setUp(() {
+    db = newTestDatabase();
+    location = FakeLocation();
+  });
   tearDown(() => db.close());
 
   Future<void> pumpApp(WidgetTester tester) async {
+    final voice = FakeVoice();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
           clockProvider.overrideWithValue(() => DateTime(2026, 11, 26)),
+          locationSourceProvider.overrideWithValue(location),
+          voiceOutputProvider.overrideWithValue(voice),
+          runSessionProvider.overrideWith(
+            (ref) => RunSessionController(
+              location: location,
+              recorder: RunRecorder(db),
+              settings: SettingsRepository(db),
+              voice: voice,
+              heartRateFactory: (_) => null,
+              clock: () => DateTime(2026, 11, 26, 7),
+              timerFactory: (_, _) => NoopTimer(),
+            ),
+          ),
         ],
         child: const ZoneCoachApp(),
       ),
@@ -42,7 +66,8 @@ void main() {
 
     await tester.tap(find.text('Run').last);
     await tester.pumpAndSettle();
-    expect(find.text('Before you start'), findsOneWidget);
+    expect(find.text('Start run'), findsOneWidget);
+    expect(find.text('None selected'), findsOneWidget);
 
     await tester.tap(find.text('Recovery'));
     await tester.pumpAndSettle();
@@ -64,6 +89,49 @@ void main() {
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
     expect(find.text('5.00 km'), findsWidgets);
+  });
+
+  testWidgets('starting a run shows the live screen; finishing saves it', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Run').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start run'));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.text('Finish'), findsOneWidget);
+    expect(find.text('GPS: SEARCHING'), findsOneWidget);
+    expect(find.text('NO HR SENSOR'), findsOneWidget);
+
+    await tester.tap(find.text('Finish'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Finish').last); // confirm dialog
+    // Saving runs through several database steps; let them complete.
+    // Database transactions need real (not simulated) time to finish.
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Run saved'), findsOneWidget);
+    expect((await db.select(db.runs).getSingle()).status, RunStatus.completed);
+  });
+
+  testWidgets('an interrupted run is offered for saving', (tester) async {
+    await insertRun(
+      db,
+      startedAt: DateTime(2026, 11, 25, 7),
+      status: RunStatus.recording,
+    );
+    await pumpApp(tester);
+    expect(find.text('Unfinished run'), findsOneWidget);
+    await tester.tap(find.text('Save run'));
+    await tester.pumpAndSettle();
+    expect(find.text('Unfinished run'), findsNothing);
+    expect((await db.select(db.runs).getSingle()).status, RunStatus.completed);
   });
 
   testWidgets('Settings switches theme and persists it', (tester) async {

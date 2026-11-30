@@ -6,6 +6,8 @@ import '../features/ghostlap/presentation/routes_screen.dart';
 import '../features/history/presentation/history_screen.dart';
 import '../features/recovery/presentation/recovery_screen.dart';
 import '../features/run_session/presentation/run_screen.dart';
+import '../features/run_session/presentation/run_summary_view.dart';
+import '../features/run_session/presentation/sensor_picker_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
 
 /// App navigation: five bottom tabs, each keeping its own scroll/navigation
@@ -24,6 +26,18 @@ GoRouter buildRouter() => GoRouter(
       ],
     ),
     GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
+    GoRoute(path: '/sensors', builder: (_, _) => const SensorPickerScreen()),
+    GoRoute(
+      path: '/runs/:id',
+      builder: (context, state) => Scaffold(
+        appBar: AppBar(title: const Text('Run')),
+        body: RunSummaryView(
+          runId: state.pathParameters['id']!,
+          onDone: () => context.pop(),
+          onDeleted: () => context.pop(),
+        ),
+      ),
+    ),
   ],
 );
 

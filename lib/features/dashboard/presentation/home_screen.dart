@@ -7,6 +7,7 @@ import '../../../core/design_system/components.dart';
 import '../../../core/design_system/tokens.dart';
 import '../../../core/utils/formatters.dart';
 import '../../history/presentation/run_list_tile.dart';
+import '../../run_session/presentation/widgets/unfinished_run_banner.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -30,6 +31,7 @@ class HomeScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.md),
         children: [
+          const UnfinishedRunBanner(),
           SectionCard(
             child: week.when(
               loading: () => const SizedBox(
@@ -64,8 +66,7 @@ class HomeScreen extends ConsumerWidget {
               error: (e, _) => Text('Could not load: $e'),
               data: (runs) => runs.isEmpty
                   ? Text(
-                      'Your runs will appear here once run recording is '
-                      'available.',
+                      'No runs yet. Head to the Run tab to record your first.',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),

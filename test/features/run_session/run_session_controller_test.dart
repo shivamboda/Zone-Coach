@@ -57,7 +57,7 @@ class FakeHr implements HeartRateProvider {
   Future<void> stop() async => started = false;
 }
 
-class _NoopTimer implements Timer {
+class NoopTimer implements Timer {
   @override
   void cancel() {}
   @override
@@ -83,7 +83,7 @@ void main() {
     voice: voice,
     heartRateFactory: (s) => withSensor ? hr : null,
     clock: () => now,
-    timerFactory: (_, _) => _NoopTimer(),
+    timerFactory: (_, _) => NoopTimer(),
   );
 
   /// Advance one simulated second: GPS fix + HR sample + tick.

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/design_system/tokens.dart';
@@ -11,6 +12,8 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final mode = ref.watch(themeModeProvider).value ?? ThemeMode.system;
+    final sensor = ref.watch(savedSensorProvider).value;
+    final voiceOn = ref.watch(voiceEnabledProvider).value ?? true;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -29,6 +32,41 @@ class SettingsScreen extends ConsumerWidget {
               onSelectionChanged: (s) =>
                   ref.read(settingsRepositoryProvider).setThemeMode(s.first),
             ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          const _Header('Running'),
+          ListTile(
+            leading: const Icon(Icons.favorite_border),
+            title: const Text('Heart-rate sensor'),
+            subtitle: Text(sensor?.name ?? 'None selected'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/sensors'),
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.headphones),
+            title: const Text('Voice cues'),
+            subtitle: const Text(
+              'Splits and sensor status through your earbuds',
+            ),
+            value: voiceOn,
+            onChanged: (v) =>
+                ref.read(settingsRepositoryProvider).setVoiceEnabled(v),
+          ),
+          ListTile(
+            leading: const Icon(Icons.record_voice_over_outlined),
+            title: const Text('Test voice'),
+            onTap: () => ref
+                .read(voiceOutputProvider)
+                .speak('This is how Zone Coach will sound during your run.'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.battery_alert_outlined),
+            title: const Text('Battery settings'),
+            subtitle: const Text(
+              'If recording stops when your screen is locked, set Zone '
+              'Coach\'s battery usage to "Unrestricted" in App info.',
+            ),
+            onTap: () => ref.read(locationSourceProvider).openAppSettings(),
           ),
           const SizedBox(height: AppSpacing.lg),
           const _Header('Your data'),
