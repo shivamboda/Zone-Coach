@@ -142,6 +142,23 @@ void main() {
     expect((await db.select(db.runs).getSingle()).status, RunStatus.completed);
   });
 
+  testWidgets('GhostLap help text follows the interval and ghost settings', (
+    tester,
+  ) async {
+    final settings = SettingsRepository(db);
+    await settings.setGhostInterval(250);
+    await settings.setGhostRaceBest(false);
+    await pumpApp(tester);
+    await tester.tap(find.text('GhostLap'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('every 250 m'), findsOneWidget);
+    expect(find.textContaining('your last run'), findsOneWidget);
+
+    await settings.setGhostInterval(1000);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('every 1 km'), findsOneWidget);
+  });
+
   testWidgets('Settings switches theme and persists it', (tester) async {
     await pumpApp(tester);
     await tester.tap(find.byTooltip('Settings'));

@@ -6,6 +6,7 @@ import '../../../app/providers.dart';
 import '../../../core/design_system/components.dart';
 import '../../../core/design_system/tokens.dart';
 import '../../../core/utils/formatters.dart';
+import '../../settings/data/settings_repository.dart';
 import '../data/route_repository.dart';
 import '../domain/route_geometry.dart';
 import 'route_shape.dart';
@@ -22,20 +23,26 @@ class RoutesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final routes = ref.watch(routesProvider);
+    // Help text follows the user's GhostLap settings.
+    final g = ref.watch(ghostSettingsProvider).value ?? const GhostSettings();
+    final every = g.intervalM >= 1000
+        ? '${g.intervalM ~/ 1000} km'
+        : '${g.intervalM} m';
+    final which = g.raceBest ? 'your best run' : 'your last run';
     return Scaffold(
       appBar: AppBar(title: const Text('GhostLap')),
       body: routes.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => ErrorState(message: '$e'),
         data: (list) => list.isEmpty
-            ? const GuideEmptyState(
+            ? GuideEmptyState(
                 icon: Icons.blur_on_rounded,
                 title: 'Race your past self',
                 steps: [
                   'Run any course — a park loop, your usual 5 km.',
                   'Run it again. Zone Coach spots that it\'s the same route.',
-                  'From the third time on, your ghost (your best run) races '
-                      'you, with updates in your earbuds every 500 m.',
+                  'From the third time on, your ghost ($which) races you, '
+                      'with updates in your earbuds every $every.',
                 ],
                 footnote:
                     'Routes are matched automatically, even with '
