@@ -11,7 +11,11 @@ void main() {
         (t0.add(Duration(seconds: i * 10)), i * 40.0),
     ];
     final s = computeSplits(points);
-    expect(s, hasLength(2));
+    // 2.4 km: two full kilometres plus the final 0.4 km.
+    expect(s, hasLength(3));
+    expect(s[2].isPartial, isTrue);
+    expect(s[2].distanceM, closeTo(400, 0.1));
+    expect(s[2].secPerKm, closeTo(250, 0.5));
     expect(s[0].index, 1);
     expect(s[0].duration, const Duration(seconds: 250));
     expect(s[1].duration, const Duration(seconds: 250));

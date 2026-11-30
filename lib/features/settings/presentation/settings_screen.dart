@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/providers.dart';
+import '../../../core/design_system/fun_components.dart';
 import '../../../core/design_system/tokens.dart';
 import '../../run_session/domain/spoken.dart';
 import '../data/settings_repository.dart';
@@ -13,192 +14,202 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final repo = ref.read(settingsRepositoryProvider);
     final mode = ref.watch(themeModeProvider).value ?? ThemeMode.system;
     final sensor = ref.watch(savedSensorProvider).value;
     final voiceOn = ref.watch(voiceEnabledProvider).value ?? true;
     final autoPause = ref.watch(autoPauseProvider).value ?? false;
     final zoneSettings = ref.watch(zoneSettingsProvider).value;
+    final zones = zoneSettings?.zones;
     final ghost =
         ref.watch(ghostSettingsProvider).value ?? const GhostSettings();
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          0,
+          AppSpacing.md,
+          AppSpacing.xl,
+        ),
         children: [
-          const _Header('Appearance'),
-          Padding(
-            padding: AppSpacing.page,
-            child: SegmentedButton<ThemeMode>(
-              segments: const [
-                ButtonSegment(value: ThemeMode.system, label: Text('System')),
-                ButtonSegment(value: ThemeMode.light, label: Text('Light')),
-                ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
+          _Section(
+            title: 'Running',
+            children: [
+              _Row(
+                icon: Icons.favorite_rounded,
+                color: AppColors.danger,
+                title: 'Heart-rate sensor',
+                subtitle: sensor?.name ?? 'None selected',
+                onTap: () => context.push('/sensors'),
+              ),
+              _Row(
+                icon: Icons.monitor_heart_rounded,
+                color: AppColors.zones[2],
+                title: 'Heart-rate zones',
+                subtitle: zones == null
+                    ? 'Not set up'
+                    : 'Max ${zones.maxHr} bpm'
+                          '${zones.estimated ? ' · estimated from age' : ''}',
+                onTap: () => context.push('/zones'),
+              ),
+              _Row(
+                icon: Icons.pause_circle_rounded,
+                color: AppColors.warning,
+                title: 'Auto-pause',
+                subtitle: autoPause
+                    ? 'Clock stops after 30 s standing still'
+                    : 'Off — clock keeps running through short stops',
+                trailing: Switch(
+                  value: autoPause,
+                  onChanged: repo.setAutoPause,
+                ),
+              ),
+            ],
+          ),
+          _Section(
+            title: 'Voice',
+            children: [
+              _Row(
+                icon: Icons.headphones_rounded,
+                title: 'Voice cues',
+                subtitle: 'Splits, coaching and alerts in your earbuds',
+                trailing: Switch(
+                  value: voiceOn,
+                  onChanged: repo.setVoiceEnabled,
+                ),
+              ),
+              _Row(
+                icon: Icons.play_circle_rounded,
+                title: 'Test voice',
+                subtitle: 'Hear a sample announcement',
+                onTap: () {
+                  final s = Spoken.splitUtterance(
+                    km: 2,
+                    duration: const Duration(minutes: 5, seconds: 32),
+                    avgHr: 152,
+                  );
+                  ref.read(voiceOutputProvider).speak(s.text, clips: s.clips);
+                },
+              ),
+            ],
+          ),
+          _Section(
+            title: 'GhostLap',
+            children: [
+              _Row(
+                icon: Icons.blur_on_rounded,
+                title: 'Race your ghost',
+                subtitle: 'On routes you\'ve run before',
+                trailing: Switch(
+                  value: ghost.enabled,
+                  onChanged: repo.setGhostEnabled,
+                ),
+              ),
+              if (ghost.enabled) ...[
+                _Choice<bool>(
+                  label: 'Ghost to race',
+                  value: ghost.raceBest,
+                  options: const {true: 'Your best', false: 'Your last run'},
+                  onChanged: repo.setGhostRaceBest,
+                ),
+                _Choice<int>(
+                  label: 'Update every',
+                  value: ghost.intervalM,
+                  options: const {250: '250 m', 500: '500 m', 1000: '1 km'},
+                  onChanged: repo.setGhostInterval,
+                ),
+                _Row(
+                  icon: Icons.timer_rounded,
+                  title: 'Say time ahead or behind',
+                  trailing: Switch(
+                    value: ghost.sayGap,
+                    onChanged: repo.setGhostSayGap,
+                  ),
+                ),
+                _Row(
+                  icon: Icons.favorite_border_rounded,
+                  title: 'Compare heart rate',
+                  trailing: Switch(
+                    value: ghost.sayHr,
+                    onChanged: repo.setGhostSayHr,
+                  ),
+                ),
               ],
-              selected: {mode},
-              onSelectionChanged: (s) =>
-                  ref.read(settingsRepositoryProvider).setThemeMode(s.first),
-            ),
+            ],
           ),
-          const SizedBox(height: AppSpacing.lg),
-          const _Header('Running'),
-          ListTile(
-            leading: const Icon(Icons.favorite_border),
-            title: const Text('Heart-rate sensor'),
-            subtitle: Text(sensor?.name ?? 'None selected'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push('/sensors'),
+          _Section(
+            title: 'Appearance',
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: SegmentedButton<ThemeMode>(
+                  segments: const [
+                    ButtonSegment(
+                      value: ThemeMode.system,
+                      label: Text('System'),
+                    ),
+                    ButtonSegment(value: ThemeMode.light, label: Text('Light')),
+                    ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
+                  ],
+                  selected: {mode},
+                  onSelectionChanged: (s) => repo.setThemeMode(s.first),
+                ),
+              ),
+            ],
           ),
-          ListTile(
-            leading: const Icon(Icons.monitor_heart_outlined),
-            title: const Text('Heart-rate zones'),
-            subtitle: Text(
-              zoneSettings?.zones == null
-                  ? 'Not set up'
-                  : 'Max ${zoneSettings!.zones!.maxHr} bpm'
-                        '${zoneSettings.zones!.estimated ? ' (estimated)' : ''}',
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push('/zones'),
+          _Section(
+            title: 'Your data',
+            children: [
+              const _Row(
+                icon: Icons.lock_rounded,
+                title: 'Stored only on this phone',
+                subtitle: 'No account, no cloud, no analytics.',
+              ),
+              _Row(
+                icon: Icons.ios_share_rounded,
+                title: 'Export all data',
+                subtitle: 'Runs and recovery tests as CSV',
+                onTap: () => ref.read(exportServiceProvider).shareAllCsv(),
+              ),
+              _Row(
+                icon: Icons.battery_charging_full_rounded,
+                title: 'Battery settings',
+                subtitle:
+                    'If recording stops when locked, set battery to '
+                    '"Unrestricted"',
+                onTap: () => ref.read(locationSourceProvider).openAppSettings(),
+              ),
+              _Row(
+                icon: Icons.delete_forever_rounded,
+                color: theme.colorScheme.error,
+                title: 'Delete all data',
+                titleColor: theme.colorScheme.error,
+                subtitle: 'Runs, routes, recovery tests and settings',
+                onTap: () => _confirmDeleteAll(context, ref),
+              ),
+            ],
           ),
-          SwitchListTile(
-            secondary: const Icon(Icons.headphones),
-            title: const Text('Voice cues'),
-            subtitle: const Text(
-              'Splits and sensor status through your earbuds',
-            ),
-            value: voiceOn,
-            onChanged: (v) =>
-                ref.read(settingsRepositoryProvider).setVoiceEnabled(v),
-          ),
-          SwitchListTile(
-            secondary: const Icon(Icons.pause_circle_outline),
-            title: const Text('Auto-pause'),
-            subtitle: const Text(
-              'Stop the clock after 30 s standing still. Off: the clock keeps '
-              'running through short stops.',
-            ),
-            value: autoPause,
-            onChanged: (v) =>
-                ref.read(settingsRepositoryProvider).setAutoPause(v),
-          ),
-          ListTile(
-            leading: const Icon(Icons.record_voice_over_outlined),
-            title: const Text('Test voice'),
-            subtitle: const Text('Hear a sample run announcement'),
-            trailing: const Icon(Icons.play_arrow_rounded),
-            onTap: () {
-              final s = Spoken.splitUtterance(
-                km: 2,
-                duration: const Duration(minutes: 5, seconds: 32),
-                avgHr: 152,
-              );
-              ref.read(voiceOutputProvider).speak(s.text, clips: s.clips);
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.battery_alert_outlined),
-            title: const Text('Battery settings'),
-            subtitle: const Text(
-              'If recording stops when your screen is locked, set Zone '
-              'Coach\'s battery usage to "Unrestricted" in App info.',
-            ),
-            onTap: () => ref.read(locationSourceProvider).openAppSettings(),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          const _Header('GhostLap'),
-          SwitchListTile(
-            secondary: const Icon(Icons.blur_on_rounded),
-            title: const Text('Race your ghost'),
-            subtitle: const Text('On routes you\'ve run before'),
-            value: ghost.enabled,
-            onChanged: (v) =>
-                ref.read(settingsRepositoryProvider).setGhostEnabled(v),
-          ),
-          ListTile(
-            leading: const Icon(Icons.emoji_events_outlined),
-            title: const Text('Ghost to race'),
-            trailing: SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: true, label: Text('Best')),
-                ButtonSegment(value: false, label: Text('Last')),
-              ],
-              selected: {ghost.raceBest},
-              onSelectionChanged: (s) => ref
-                  .read(settingsRepositoryProvider)
-                  .setGhostRaceBest(s.first),
-            ),
-          ),
-          ListTile(
-            leading: const Icon(Icons.straighten_rounded),
-            title: const Text('Update every'),
-            trailing: SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(value: 250, label: Text('250 m')),
-                ButtonSegment(value: 500, label: Text('500 m')),
-                ButtonSegment(value: 1000, label: Text('1 km')),
-              ],
-              selected: {ghost.intervalM},
-              onSelectionChanged: (s) => ref
-                  .read(settingsRepositoryProvider)
-                  .setGhostInterval(s.first),
-            ),
-          ),
-          SwitchListTile(
-            secondary: const Icon(Icons.timer_outlined),
-            title: const Text('Say time ahead or behind'),
-            value: ghost.sayGap,
-            onChanged: (v) =>
-                ref.read(settingsRepositoryProvider).setGhostSayGap(v),
-          ),
-          SwitchListTile(
-            secondary: const Icon(Icons.favorite_border),
-            title: const Text('Compare heart rate'),
-            value: ghost.sayHr,
-            onChanged: (v) =>
-                ref.read(settingsRepositoryProvider).setGhostSayHr(v),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          const _Header('Your data'),
-          const ListTile(
-            leading: Icon(Icons.lock_outline),
-            title: Text('Stored only on this phone'),
-            subtitle: Text(
-              'No account, no cloud and no analytics. Your runs and heart-rate '
-              'data never leave this device.',
-            ),
-          ),
-          ListTile(
-            leading: const Icon(Icons.ios_share_rounded),
-            title: const Text('Export all data'),
-            subtitle: const Text('Runs and recovery tests as CSV files'),
-            onTap: () => ref.read(exportServiceProvider).shareAllCsv(),
-          ),
-          ListTile(
-            leading: Icon(Icons.delete_forever, color: theme.colorScheme.error),
-            title: Text(
-              'Delete all data',
-              style: TextStyle(color: theme.colorScheme.error),
-            ),
-            subtitle: const Text('Runs, routes, recovery tests and settings'),
-            onTap: () => _confirmDeleteAll(context, ref),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          const _Header('About'),
-          ListTile(
-            leading: const Icon(Icons.description_outlined),
-            title: const Text('Open-source licences'),
-            onTap: () => showLicensePage(
-              context: context,
-              applicationName: 'Zone Coach',
-            ),
-          ),
-          const ListTile(
-            leading: Icon(Icons.info_outline),
-            title: Text('Not affiliated with Google or Fitbit'),
-            subtitle: Text(
-              'Fitbit is a trademark of Google LLC. This app connects to '
-              'Fitbit Air through its standard Bluetooth heart-rate sharing.',
-            ),
+          _Section(
+            title: 'About',
+            children: [
+              _Row(
+                icon: Icons.description_rounded,
+                title: 'Open-source licences',
+                onTap: () => showLicensePage(
+                  context: context,
+                  applicationName: 'Zone Coach',
+                ),
+              ),
+              const _Row(
+                icon: Icons.info_rounded,
+                title: 'Not affiliated with Google or Fitbit',
+                subtitle:
+                    'Fitbit is a trademark of Google LLC. Zone Coach uses '
+                    'Fitbit Air\'s standard Bluetooth heart-rate sharing.',
+              ),
+            ],
           ),
         ],
       ),
@@ -235,25 +246,165 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header(this.text);
-  final String text;
+/// A titled group of settings in one card.
+class _Section extends StatelessWidget {
+  const _Section({required this.title, required this.children});
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(
+              left: AppSpacing.xs,
+              bottom: AppSpacing.sm,
+            ),
+            child: Text(
+              title.toUpperCase(),
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.primary,
+              ),
+            ),
+          ),
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (var i = 0; i < children.length; i++) ...[
+                  if (i > 0)
+                    Divider(
+                      height: 1,
+                      indent: 72,
+                      color: theme.colorScheme.outline.withValues(alpha: 0.6),
+                    ),
+                  children[i],
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One setting: tinted icon, title, optional subtitle and trailing control.
+class _Row extends StatelessWidget {
+  const _Row({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    this.onTap,
+    this.color,
+    this.titleColor,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final Color? color;
+  final Color? titleColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm + 4,
+        ),
+        child: Row(
+          children: [
+            IconTile(icon: icon, color: color),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: titleColor,
+                    ),
+                  ),
+                  if (subtitle != null)
+                    Text(
+                      subtitle!,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (trailing != null)
+              trailing!
+            else if (onTap != null)
+              Icon(
+                Icons.chevron_right_rounded,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A labelled segmented choice, with the selector on its own line so it
+/// never squeezes the label.
+class _Choice<T> extends StatelessWidget {
+  const _Choice({
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+  });
+
+  final String label;
+  final T value;
+  final Map<T, String> options;
+  final ValueChanged<T> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
+        72,
+        AppSpacing.sm + 4,
         AppSpacing.md,
-        AppSpacing.md,
-        AppSpacing.md,
-        AppSpacing.sm,
+        AppSpacing.sm + 4,
       ),
-      child: Text(
-        text.toUpperCase(),
-        style: theme.textTheme.labelMedium?.copyWith(
-          color: theme.colorScheme.primary,
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: theme.textTheme.titleMedium),
+          const SizedBox(height: AppSpacing.sm),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<T>(
+              showSelectedIcon: false,
+              segments: [
+                for (final e in options.entries)
+                  ButtonSegment(value: e.key, label: Text(e.value)),
+              ],
+              selected: {value},
+              onSelectionChanged: (s) => onChanged(s.first),
+            ),
+          ),
+        ],
       ),
     );
   }

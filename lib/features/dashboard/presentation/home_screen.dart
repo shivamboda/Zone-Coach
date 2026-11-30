@@ -106,7 +106,7 @@ class HomeScreen extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.lg),
+                    const SizedBox(height: AppSpacing.md),
                     WeekBars(
                       values: s.dailyDistanceM,
                       todayIndex: now.weekday - 1,

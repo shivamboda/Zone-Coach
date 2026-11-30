@@ -1,24 +1,42 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/providers.dart';
 import '../../../core/database/app_database.dart';
-import '../../../core/design_system/fun_components.dart';
 import '../../../core/design_system/tokens.dart';
 import '../../../core/utils/formatters.dart';
+import '../../ghostlap/domain/route_geometry.dart';
+import '../../ghostlap/presentation/route_shape.dart';
 
-/// One run as a card: date, distance, time, pace and heart rate.
-class RunListTile extends StatelessWidget {
+/// A run's route outline (thinned), for thumbnails.
+final runShapeProvider = FutureProvider.autoDispose
+    .family<List<LatLon>, String>(
+      (ref, runId) =>
+          ref.watch(routeRepositoryProvider).runPath(runId, every: 5),
+    );
+
+/// Full-detail route for the run summary.
+final runDetailShapeProvider = FutureProvider.autoDispose
+    .family<List<LatLon>, String>(
+      (ref, runId) =>
+          ref.watch(routeRepositoryProvider).runPath(runId, every: 1),
+    );
+
+/// One run as a card: route thumbnail, distance, title, time and pace.
+class RunListTile extends ConsumerWidget {
   const RunListTile({required this.run, super.key});
 
   final Run run;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final pace = Fmt.pace(
       Fmt.paceFrom(metres: run.distanceM, movingMs: run.movingTimeMs),
     );
+    final shape = ref.watch(runShapeProvider(run.id)).value;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Card(
@@ -29,21 +47,40 @@ class RunListTile extends StatelessWidget {
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Row(
               children: [
-                const IconTile(icon: Icons.directions_run_rounded),
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: shape != null && shape.length > 1
+                      ? RouteShape(path: shape, strokeWidth: 2)
+                      : Icon(
+                          Icons.directions_run_rounded,
+                          color: theme.colorScheme.primary,
+                        ),
+                ),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
+                        '${Fmt.runTitle(run.startedAt)} · '
+                        '${Fmt.shortDate(run.startedAt)}',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: muted,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                      Text(
                         '${Fmt.km(run.distanceM)} km',
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w800,
                         ),
                       ),
-                      const SizedBox(height: 2),
                       Text(
-                        '${Fmt.shortDate(run.startedAt)}\n'
                         '${Fmt.duration(run.movingTimeMs)} · $pace /km',
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: muted,

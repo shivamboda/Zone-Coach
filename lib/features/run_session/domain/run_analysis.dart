@@ -3,9 +3,17 @@ library;
 
 /// A kilometre split computed from stored GPS points.
 class StoredSplit {
-  const StoredSplit(this.index, this.duration);
+  const StoredSplit(this.index, this.duration, {this.distanceM = 1000});
   final int index;
   final Duration duration;
+
+  /// 1000 for a full kilometre; less for the final partial split.
+  final double distanceM;
+
+  bool get isPartial => distanceM < 1000;
+
+  /// Pace (seconds per km), comparable between full and partial splits.
+  double get secPerKm => duration.inMilliseconds / 1000 / (distanceM / 1000);
 }
 
 /// Splits from (timestamp, cumulative distance) of accepted GPS points.
@@ -31,6 +39,15 @@ List<StoredSplit> computeSplits(List<(DateTime, double)> points) {
       splitStart = cross;
       nextKm++;
     }
+  }
+  // The leftover distance after the last full km (e.g. the 0.61 of 1.61 km),
+  // if it's long enough to give a meaningful pace.
+  final (lastT, lastD) = points.last;
+  final rest = lastD - (nextKm - 1) * 1000;
+  if (splits.isNotEmpty && rest >= 100) {
+    splits.add(
+      StoredSplit(nextKm, lastT.difference(splitStart), distanceM: rest),
+    );
   }
   return splits;
 }

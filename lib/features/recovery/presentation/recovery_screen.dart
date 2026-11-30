@@ -444,13 +444,19 @@ class _Empty extends StatelessWidget {
   const _Empty();
 
   @override
-  Widget build(BuildContext context) => const EmptyState(
-    icon: Icons.monitor_heart_outlined,
-    title: 'No recovery tests yet',
-    message:
-        'During a run, right after a hard effort, tap "Recovery test" on the '
-        'run screen. Zone Coach measures how far your heart rate drops in 1 '
-        'and 2 minutes — a faster drop usually means improving fitness.',
+  Widget build(BuildContext context) => const GuideEmptyState(
+    icon: Icons.monitor_heart_rounded,
+    title: 'How fast do you recover?',
+    steps: [
+      'During a run, push hard for a minute or two.',
+      'Tap "Recovery test" on the run screen, then stand still (passive) '
+          'or walk easily (active).',
+      'After 2 minutes you\'ll hear how far your heart rate dropped. A '
+          'bigger drop over the weeks usually means improving fitness.',
+    ],
+    footnote:
+        'A training indicator, not a medical measurement. Compare trends, '
+        'not single tests.',
   );
 }
 

@@ -28,6 +28,7 @@ class RunScreen extends ConsumerWidget {
           appBar: AppBar(title: const Text('Run saved')),
           body: RunSummaryView(
             runId: s.runId!,
+            justFinished: true,
             onDone: controller.reset,
             onDeleted: controller.reset,
           ),

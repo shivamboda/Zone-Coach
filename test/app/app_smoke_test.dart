@@ -62,7 +62,7 @@ void main() {
 
     await tester.tap(find.text('GhostLap'));
     await tester.pumpAndSettle();
-    expect(find.text('No routes yet'), findsOneWidget);
+    expect(find.text('Race your past self'), findsOneWidget);
 
     await tester.tap(find.text('Run').last);
     await tester.pumpAndSettle();
@@ -71,7 +71,7 @@ void main() {
 
     await tester.tap(find.text('Recovery'));
     await tester.pumpAndSettle();
-    expect(find.text('No recovery tests yet'), findsOneWidget);
+    expect(find.text('How fast do you recover?'), findsOneWidget);
 
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
@@ -146,6 +146,11 @@ void main() {
     await pumpApp(tester);
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Dark'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Dark'));
     await tester.pumpAndSettle();
 

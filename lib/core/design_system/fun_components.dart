@@ -23,7 +23,7 @@ class WeekBars extends StatelessWidget {
     return Semantics(
       label: 'Distance per day this week',
       child: SizedBox(
-        height: 96,
+        height: 112,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
@@ -32,6 +32,19 @@ class WeekBars extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
+                    if (values[i] > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(
+                          (values[i] / 1000).toStringAsFixed(1),
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            letterSpacing: 0,
+                            color: i == todayIndex
+                                ? theme.colorScheme.onSurface
+                                : muted,
+                          ),
+                        ),
+                      ),
                     TweenAnimationBuilder<double>(
                       tween: Tween(
                         begin: 0,

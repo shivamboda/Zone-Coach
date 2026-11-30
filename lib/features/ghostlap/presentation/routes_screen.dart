@@ -28,13 +28,18 @@ class RoutesScreen extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => ErrorState(message: '$e'),
         data: (list) => list.isEmpty
-            ? const EmptyState(
-                icon: Icons.route_outlined,
-                title: 'No routes yet',
-                message:
-                    'Run the same course twice and it appears here. Next '
-                    'time you run it, you race your ghost — your previous '
-                    'run — with updates in your earbuds every 500 m.',
+            ? const GuideEmptyState(
+                icon: Icons.blur_on_rounded,
+                title: 'Race your past self',
+                steps: [
+                  'Run any course — a park loop, your usual 5 km.',
+                  'Run it again. Zone Coach spots that it\'s the same route.',
+                  'From the third time on, your ghost (your best run) races '
+                      'you, with updates in your earbuds every 500 m.',
+                ],
+                footnote:
+                    'Routes are matched automatically, even with '
+                    'GPS wobble. Everything stays on your phone.',
               )
             : ListView(
                 padding: const EdgeInsets.fromLTRB(

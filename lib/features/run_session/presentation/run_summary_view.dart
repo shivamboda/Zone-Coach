@@ -9,6 +9,10 @@ import '../../../core/utils/formatters.dart';
 import '../data/run_recorder.dart';
 import '../domain/run_analysis.dart';
 import '../../zone_coach/domain/hr_zones.dart';
+import '../../ghostlap/domain/route_geometry.dart';
+import '../../ghostlap/presentation/route_shape.dart';
+import '../../history/presentation/run_list_tile.dart'
+    show runDetailShapeProvider;
 
 /// Details of one saved run. Used after finishing a run and from History.
 class RunSummaryView extends ConsumerWidget {
@@ -16,9 +20,12 @@ class RunSummaryView extends ConsumerWidget {
     required this.runId,
     required this.onDone,
     required this.onDeleted,
+    this.justFinished = false,
     super.key,
   });
 
+  /// True right after finishing a run (shows "Run complete" and Done).
+  final bool justFinished;
   final String runId;
   final VoidCallback onDone;
   final VoidCallback onDeleted;
@@ -37,6 +44,8 @@ class RunSummaryView extends ConsumerWidget {
             )
           : _Body(
               details: d,
+              justFinished: justFinished,
+              shape: ref.watch(runDetailShapeProvider(runId)).value,
               zones: ref.watch(zoneSettingsProvider).value?.zones,
               onDone: onDone,
               onDelete: () => _delete(context, ref),
@@ -80,7 +89,12 @@ class _Body extends StatelessWidget {
     required this.onDelete,
     required this.onExport,
     this.zones,
+    this.justFinished = false,
+    this.shape,
   });
+
+  final bool justFinished;
+  final List<LatLon>? shape;
 
   final VoidCallback onExport;
 
@@ -108,7 +122,10 @@ class _Body extends StatelessWidget {
           style: theme.textTheme.labelMedium?.copyWith(color: muted),
         ),
         const SizedBox(height: AppSpacing.xs),
-        Text('Run complete', style: theme.textTheme.headlineMedium),
+        Text(
+          justFinished ? 'Run complete' : Fmt.runTitle(run.startedAt),
+          style: theme.textTheme.headlineMedium,
+        ),
         const SizedBox(height: AppSpacing.md),
         Semantics(
           label: '${Fmt.km(run.distanceM)} kilometres',
@@ -128,6 +145,17 @@ class _Body extends StatelessWidget {
             ),
           ),
         ),
+        if (shape != null && shape!.length > 1) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Container(
+            height: 180,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainer,
+              borderRadius: BorderRadius.circular(AppRadii.card),
+            ),
+            child: RouteShape(path: shape!, strokeWidth: 4),
+          ),
+        ],
         const SizedBox(height: AppSpacing.md),
         GridView.count(
           crossAxisCount: 2,
@@ -191,8 +219,10 @@ class _Body extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.xl),
-        FilledButton(onPressed: onDone, child: const Text('Done')),
-        const SizedBox(height: AppSpacing.sm),
+        if (justFinished) ...[
+          FilledButton(onPressed: onDone, child: const Text('Done')),
+          const SizedBox(height: AppSpacing.sm),
+        ],
         OutlinedButton.icon(
           onPressed: onExport,
           icon: const Icon(Icons.ios_share_rounded),
@@ -240,9 +270,10 @@ class _SplitBars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final times = splits.map((s) => s.duration.inMilliseconds).toList();
-    final fastest = times.reduce((a, b) => a < b ? a : b);
-    final slowest = times.reduce((a, b) => a > b ? a : b);
+    // Compare by pace so the shorter final split is judged fairly.
+    final paces = splits.map((s) => s.secPerKm).toList();
+    final fastest = paces.reduce((a, b) => a < b ? a : b);
+    final slowest = paces.reduce((a, b) => a > b ? a : b);
     return Column(
       children: [
         for (final s in splits)
@@ -253,7 +284,9 @@ class _SplitBars extends StatelessWidget {
                 SizedBox(
                   width: 44,
                   child: Text(
-                    'km ${s.index}',
+                    s.isPartial
+                        ? (s.distanceM / 1000).toStringAsFixed(2)
+                        : 'km ${s.index}',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -263,11 +296,12 @@ class _SplitBars extends StatelessWidget {
                   child: LayoutBuilder(
                     builder: (_, c) {
                       final ms = s.duration.inMilliseconds;
+                      final pace = s.secPerKm;
                       // Fastest = full width, slowest = 45 %.
                       final f = slowest == fastest
                           ? 1.0
-                          : 1 - 0.55 * (ms - fastest) / (slowest - fastest);
-                      final isBest = ms == fastest && splits.length > 1;
+                          : 1 - 0.55 * (pace - fastest) / (slowest - fastest);
+                      final isBest = pace == fastest && splits.length > 1;
                       return Align(
                         alignment: Alignment.centerLeft,
                         child: Container(
@@ -284,7 +318,10 @@ class _SplitBars extends StatelessWidget {
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
-                            Fmt.duration(ms) + (isBest ? '  FASTEST' : ''),
+                            (s.isPartial
+                                    ? '${Fmt.duration(ms)} · ${Fmt.pace(pace)}/km'
+                                    : Fmt.duration(ms)) +
+                                (isBest ? '  FASTEST' : ''),
                             style: theme.textTheme.labelLarge?.copyWith(
                               color: isBest ? AppColors.onVolt : null,
                             ),
@@ -313,6 +350,7 @@ class _ZoneTimes extends StatelessWidget {
     final longest = times
         .skip(1)
         .fold<int>(0, (m, d) => d.inSeconds > m ? d.inSeconds : m);
+    final total = times.fold<int>(0, (s, d) => s + d.inSeconds);
     return Column(
       children: [
         for (var z = 5; z >= 1; z--)
@@ -331,7 +369,7 @@ class _ZoneTimes extends StatelessWidget {
                       child: Container(
                         width: longest == 0
                             ? 0
-                            : (c.maxWidth - 60) * times[z].inSeconds / longest,
+                            : c.maxWidth * times[z].inSeconds / longest,
                         height: 20,
                         decoration: BoxDecoration(
                           color: AppColors.zones[z - 1],
@@ -342,9 +380,10 @@ class _ZoneTimes extends StatelessWidget {
                   ),
                 ),
                 SizedBox(
-                  width: 56,
+                  width: 96,
                   child: Text(
-                    Fmt.duration(times[z].inMilliseconds),
+                    '${Fmt.duration(times[z].inMilliseconds)}'
+                    '${total == 0 ? '' : ' · ${(100 * times[z].inSeconds / total).round()}%'}',
                     textAlign: TextAlign.end,
                     style: theme.textTheme.bodyMedium,
                   ),
