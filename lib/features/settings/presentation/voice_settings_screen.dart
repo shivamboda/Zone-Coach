@@ -8,6 +8,7 @@ import '../../../app/providers.dart';
 import '../../../core/design_system/components.dart';
 import '../../../core/design_system/tokens.dart';
 import '../../../sensors/audio/voice_catalog.dart';
+import '../../run_session/domain/spoken.dart';
 import '../data/settings_repository.dart';
 
 const _sample =
@@ -82,15 +83,49 @@ class _VoiceSettingsState extends ConsumerState<VoiceSettingsScreen> {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final voices = _voices;
+    final naturalOn = ref.watch(naturalVoiceEnabledProvider).value ?? true;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Voice')),
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.md),
         children: [
+          Card(
+            child: SwitchListTile(
+              title: const Text('Natural voice'),
+              subtitle: const Text(
+                'Studio-quality recorded voice for all run announcements. '
+                'Works offline.',
+              ),
+              value: naturalOn,
+              onChanged: (v) =>
+                  ref.read(settingsRepositoryProvider).setNaturalVoice(v),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          OutlinedButton.icon(
+            onPressed: () {
+              final s = Spoken.splitUtterance(
+                km: 2,
+                duration: const Duration(minutes: 5, seconds: 32),
+                avgHr: 152,
+              );
+              unawaited(
+                ref.read(voiceOutputProvider).speak(s.text, clips: s.clips),
+              );
+            },
+            icon: const Icon(Icons.play_arrow_rounded),
+            label: const Text('Play a sample announcement'),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Text('PHONE VOICE', style: theme.textTheme.titleMedium),
+          const SizedBox(height: AppSpacing.xs),
           Text(
-            'Tap a voice to hear it. Only voices that work offline are '
-            'listed, so nothing you hear is sent to the internet.',
+            naturalOn
+                ? 'Used only as a backup for phrases the natural voice '
+                      'doesn\'t cover. Tap a voice to hear it.'
+                : 'Tap a voice to hear it. Only offline voices are listed, '
+                      'so nothing you hear is sent to the internet.',
             style: theme.textTheme.bodyMedium?.copyWith(color: muted),
           ),
           const SizedBox(height: AppSpacing.md),

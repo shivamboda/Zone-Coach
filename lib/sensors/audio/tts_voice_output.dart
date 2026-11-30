@@ -137,7 +137,7 @@ class TtsVoiceOutput implements VoiceOutput {
   }
 
   @override
-  Future<void> speak(String text) async {
+  Future<void> speak(String text, {List<String> clips = const []}) async {
     await init();
     _log.fine('Speaking: $text');
     await _tts.speak(text, focus: true);

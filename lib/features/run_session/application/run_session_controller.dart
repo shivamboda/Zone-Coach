@@ -195,13 +195,19 @@ class RunSessionController {
       sensor: _hr?.state ?? SensorState.idle,
     );
     announcer.add(
-      Announcement(
-        _hr == null
-            ? 'Run started. No heart rate sensor selected.'
-            : 'Run started.',
+      Announcement.of(
+        Spoken.fixed('run_started'),
         priority: AnnouncementPriority.high,
       ),
     );
+    if (_hr == null) {
+      announcer.add(
+        Announcement.of(
+          Spoken.fixed('no_sensor'),
+          priority: AnnouncementPriority.high,
+        ),
+      );
+    }
     _log.info('Run $runId started');
     return StartProblem.none;
   }
@@ -229,8 +235,8 @@ class RunSessionController {
     );
     if (split != null) {
       announcer.add(
-        Announcement(
-          Spoken.split(
+        Announcement.of(
+          Spoken.splitUtterance(
             km: split.index,
             duration: split.duration,
             avgHr: split.avgHr,
@@ -279,15 +285,13 @@ class RunSessionController {
       if (live && !_hrWasLive && t.lastHr != null && _ticks > 1) {
         // Only say "back" if we previously announced it was lost.
         if (_announcedHrLost) {
-          announcer.add(
-            const Announcement('Heart rate signal back.', key: 'hr'),
-          );
+          announcer.add(Announcement.of(Spoken.fixed('hr_back'), key: 'hr'));
         }
         _announcedHrLost = false;
       } else if (!live && _hrWasLive) {
         announcer.add(
-          const Announcement(
-            'Heart rate signal lost.',
+          Announcement.of(
+            Spoken.fixed('hr_lost'),
             key: 'hr',
             priority: AnnouncementPriority.high,
           ),
@@ -299,12 +303,12 @@ class RunSessionController {
     final gps = t.gpsQuality(now);
     final good = gps == GpsQuality.good;
     if (good && !_gpsWasGood && _announcedGpsLost) {
-      announcer.add(const Announcement('GPS signal back.', key: 'gps'));
+      announcer.add(Announcement.of(Spoken.fixed('gps_back'), key: 'gps'));
       _announcedGpsLost = false;
     } else if (gps == GpsQuality.lost && _gpsWasGood) {
       announcer.add(
-        const Announcement(
-          'GPS signal lost. Distance paused.',
+        Announcement.of(
+          Spoken.fixed('gps_lost'),
           key: 'gps',
           priority: AnnouncementPriority.high,
         ),
@@ -325,7 +329,10 @@ class RunSessionController {
     t.pause(_clock());
     _publishFromTracker(phase: RunPhase.paused);
     announcer.add(
-      const Announcement('Paused.', priority: AnnouncementPriority.high),
+      Announcement.of(
+        Spoken.fixed('paused'),
+        priority: AnnouncementPriority.high,
+      ),
     );
     await _save();
   }
@@ -336,7 +343,10 @@ class RunSessionController {
     t.resume(_clock());
     _publishFromTracker(phase: RunPhase.running);
     announcer.add(
-      const Announcement('Resumed.', priority: AnnouncementPriority.high),
+      Announcement.of(
+        Spoken.fixed('resumed'),
+        priority: AnnouncementPriority.high,
+      ),
     );
   }
 
@@ -352,9 +362,8 @@ class RunSessionController {
     await _recorder.complete(runId, now);
     _publishFromTracker(phase: RunPhase.finished);
     announcer.add(
-      Announcement(
-        'Run finished. ${Spoken.distance(t.distanceM)} in '
-        '${Spoken.duration(t.movingTime)}.',
+      Announcement.of(
+        Spoken.finishUtterance(metres: t.distanceM, moving: t.movingTime),
         priority: AnnouncementPriority.high,
       ),
     );

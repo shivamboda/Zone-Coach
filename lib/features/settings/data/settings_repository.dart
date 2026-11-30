@@ -105,6 +105,12 @@ class SettingsRepository {
   Future<bool> getVoiceEnabled() async => await _get(_voiceKey) != 'false';
   Future<void> setVoiceEnabled(bool on) => _set(_voiceKey, '$on');
 
+  // ---- natural (pre-recorded) voice; on unless turned off ----
+  static const _naturalVoiceKey = 'natural_voice';
+  Stream<bool> watchNaturalVoice() =>
+      _watch(_naturalVoiceKey).map((v) => v != 'false');
+  Future<void> setNaturalVoice(bool on) => _set(_naturalVoiceKey, '$on');
+
   // ---- auto-pause (off unless the user turns it on) ----
   Stream<bool> watchAutoPause() =>
       _watch(_autoPauseKey).map((v) => v == 'true');

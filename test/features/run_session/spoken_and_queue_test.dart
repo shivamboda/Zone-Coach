@@ -6,14 +6,16 @@ import 'package:zone_coach/sensors/audio/announcement_queue.dart';
 
 class FakeVoice implements VoiceOutput {
   final spoken = <String>[];
+  final clipsPlayed = <List<String>>[];
   Completer<void>? gate;
 
   @override
   Future<void> init() async {}
 
   @override
-  Future<void> speak(String text) async {
+  Future<void> speak(String text, {List<String> clips = const []}) async {
     spoken.add(text);
+    clipsPlayed.add(clips);
     if (gate != null) await gate!.future;
   }
 

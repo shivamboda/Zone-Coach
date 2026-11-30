@@ -10,6 +10,7 @@ import '../features/run_session/application/run_session_controller.dart';
 import '../features/run_session/data/run_recorder.dart';
 import '../features/settings/data/settings_repository.dart';
 import '../sensors/audio/announcement_queue.dart';
+import '../sensors/audio/natural_voice_output.dart';
 import '../sensors/audio/tts_voice_output.dart';
 import '../sensors/heart_rate/ble/ble_heart_rate_provider.dart';
 import '../sensors/heart_rate/ble/ble_scanner.dart';
@@ -74,8 +75,23 @@ final locationSourceProvider = Provider<LocationSource>(
 final ttsProvider = Provider(
   (ref) => TtsVoiceOutput(ref.watch(settingsRepositoryProvider)),
 );
+
+/// Natural pre-recorded voice with phone-TTS fallback. This is what runs
+/// speak through.
+final naturalVoiceProvider = Provider((ref) {
+  final v = NaturalVoiceOutput(fallback: ref.watch(ttsProvider));
+  ref.listen(
+    naturalVoiceEnabledProvider,
+    (_, next) => v.enabled = next.value ?? true,
+    fireImmediately: true,
+  );
+  return v;
+});
 final voiceOutputProvider = Provider<VoiceOutput>(
-  (ref) => ref.watch(ttsProvider),
+  (ref) => ref.watch(naturalVoiceProvider),
+);
+final naturalVoiceEnabledProvider = StreamProvider(
+  (ref) => ref.watch(settingsRepositoryProvider).watchNaturalVoice(),
 );
 final bleScannerProvider = Provider((ref) => BleScanner());
 

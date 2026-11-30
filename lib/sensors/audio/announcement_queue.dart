@@ -3,13 +3,18 @@ import 'dart:collection';
 
 import 'package:logging/logging.dart';
 
-/// Something that can say a sentence out loud. The real one uses the
-/// phone's text-to-speech; tests use a fake that records the sentences.
+import 'voice_phrases.dart';
+
+/// Something that can say a sentence out loud. The real one plays the
+/// natural pre-recorded clips (falling back to the phone's TTS); tests use a
+/// fake that records the sentences.
 abstract class VoiceOutput {
   Future<void> init();
 
-  /// Completes when the sentence has finished playing.
-  Future<void> speak(String text);
+  /// Completes when the sentence has finished playing. When [clips] are
+  /// given and all available, the natural pre-recorded voice plays them;
+  /// otherwise [text] is spoken by the phone's text-to-speech.
+  Future<void> speak(String text, {List<String> clips = const []});
   Future<void> stop();
 }
 
@@ -20,9 +25,17 @@ class Announcement {
     this.text, {
     this.priority = AnnouncementPriority.normal,
     this.key,
+    this.clips = const [],
   });
 
+  Announcement.of(
+    Utterance u, {
+    AnnouncementPriority priority = AnnouncementPriority.normal,
+    String? key,
+  }) : this(u.text, priority: priority, key: key, clips: u.clips);
+
   final String text;
+  final List<String> clips;
   final AnnouncementPriority priority;
 
   /// Announcements sharing a key replace each other while waiting, so a
@@ -69,7 +82,7 @@ class AnnouncementQueue {
         final next = _takeNext();
         if (next == null) break;
         try {
-          await _voice.speak(next.text);
+          await _voice.speak(next.text, clips: next.clips);
         } catch (e, st) {
           _log.warning('Speech failed', e, st);
         }

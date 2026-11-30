@@ -45,6 +45,8 @@ dependencies:
   geolocator: ^14.0.1
   universal_ble: ^3.4.2
   flutter_tts: ^4.2.5
+  just_audio: ^0.10.6
+  audio_session: ^0.2.4
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -69,6 +71,10 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  # Natural voice clips rendered by tools/voice_pack/generate.py.
+  assets:
+    - assets/voice/af_heart/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

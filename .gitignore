@@ -54,3 +54,8 @@ android/key.properties
 .env
 *.env
 
+
+# Voice-pack tooling: Python env and the 300+ MB model stay local
+tools/voice_pack/.venv/
+tools/voice_pack/models/
+tools/voice_pack/__pycache__/

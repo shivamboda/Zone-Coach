@@ -1,3 +1,5 @@
+import '../../../sensors/audio/voice_phrases.dart';
+
 /// Turns numbers into short phrases that sound natural through earbuds.
 /// Text-to-speech reads "5:32" inconsistently, so we spell durations out.
 abstract final class Spoken {
@@ -45,5 +47,74 @@ abstract final class Spoken {
     );
     if (avgHr != null) b.write(' Heart rate $avgHr.');
     return b.toString();
+  }
+
+  // ---- utterances: text + matching pre-recorded clips ----
+
+  static Utterance fixed(String key) =>
+      Utterance(VoicePhrases.fixed[key]!, [key]);
+
+  /// "2 kilometres. Split 5 32. Heart rate 152."
+  static Utterance splitUtterance({
+    required int km,
+    required Duration duration,
+    int? avgHr,
+  }) {
+    final text = split(km: km, duration: duration, avgHr: avgHr);
+    final secs = (duration.inMilliseconds / 1000).round();
+    final m = secs ~/ 60;
+    final s = secs % 60;
+    final (minM, maxM) = VoicePhrases.paceMinutes;
+    final (minHr, maxHr) = VoicePhrases.hrRange;
+    final ok =
+        km >= 1 &&
+        km <= VoicePhrases.maxKm &&
+        m >= minM &&
+        m <= maxM &&
+        (avgHr == null || (avgHr >= minHr && avgHr <= maxHr));
+    return Utterance(
+      text,
+      ok
+          ? [
+              VoicePhrases.kmKey(km),
+              VoicePhrases.splitKey(m, s),
+              if (avgHr != null) VoicePhrases.hrKey(avgHr),
+            ]
+          : const [],
+    );
+  }
+
+  /// "Run finished. 5.6 kilometres. Time 25 minutes." Time is rounded down
+  /// to whole minutes (seconds only under a minute) — enough when spoken.
+  static Utterance finishUtterance({
+    required double metres,
+    required Duration moving,
+  }) {
+    final tenths = (metres / 100).floor();
+    final h = moving.inHours;
+    final m = moving.inMinutes % 60;
+    final s = moving.inSeconds;
+    final String timeText;
+    final String? timeKey;
+    if (moving.inMinutes == 0) {
+      timeText = '$s ${s == 1 ? 'second' : 'seconds'}';
+      timeKey = s >= 1 ? VoicePhrases.secondsKey(s) : null;
+    } else if (h == 0) {
+      timeText = '$m ${m == 1 ? 'minute' : 'minutes'}';
+      timeKey = VoicePhrases.minutesKey(m);
+    } else {
+      timeText =
+          '$h ${h == 1 ? 'hour' : 'hours'}'
+          '${m == 0 ? '' : ' $m ${m == 1 ? 'minute' : 'minutes'}'}';
+      timeKey = h <= VoicePhrases.maxHours ? VoicePhrases.hoursKey(h, m) : null;
+    }
+    final text = 'Run finished. ${distance(metres)}. Time $timeText.';
+    final ok = tenths <= VoicePhrases.maxDistanceTenths && timeKey != null;
+    return Utterance(
+      text,
+      ok
+          ? ['run_finished', VoicePhrases.distanceKey(tenths), timeKey]
+          : const [],
+    );
   }
 }

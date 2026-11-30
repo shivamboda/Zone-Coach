@@ -183,7 +183,8 @@ void main() {
     await c.start();
     await second(1, bpm: null);
     await pumpEventQueue();
-    expect(voice.spoken.first, contains('No heart rate sensor'));
+    expect(voice.spoken, contains('No heart rate sensor selected.'));
+    expect(voice.clipsPlayed, anyElement(equals(['no_sensor'])));
     expect(c.state.value.hasSensor, isFalse);
   });
 

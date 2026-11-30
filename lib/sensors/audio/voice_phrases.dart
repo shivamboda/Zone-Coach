@@ -1,0 +1,140 @@
+/// The pre-recorded voice catalogue.
+///
+/// Every announcement is built from clips listed here. The same catalogue is
+/// exported to `tools/voice_pack/phrases.json` (see
+/// `tool/export_voice_phrases.dart`), where a script renders each clip with
+/// the Kokoro neural voice. So this file is the single source of truth for
+/// both the app and the generator.
+///
+/// Pure Dart (no Flutter imports) so the export script can run it.
+library;
+
+/// Something to say: [text] for the phone's TTS fallback, [clips] for the
+/// natural pre-recorded voice. If any clip is missing, the text is spoken.
+class Utterance {
+  const Utterance(this.text, this.clips);
+  final String text;
+  final List<String> clips;
+}
+
+abstract final class VoicePhrases {
+  // ---- ranges covered by clips (outside them, TTS fallback) ----
+  static const maxKm = 100;
+  static const paceMinutes = (2, 20);
+  static const hrRange = (30, 230);
+  static const maxDistanceTenths = 600; // 60.0 km
+  static const maxHours = 5;
+
+  // ---- fixed sentences ----
+  static const fixed = <String, String>{
+    'run_started': 'Run started.',
+    'no_sensor': 'No heart rate sensor selected.',
+    'hr_lost': 'Heart rate signal lost.',
+    'hr_back': 'Heart rate signal back.',
+    'gps_lost': 'GPS signal lost. Distance paused.',
+    'gps_back': 'GPS signal back.',
+    'paused': 'Paused.',
+    'resumed': 'Resumed.',
+    'run_finished': 'Run finished.',
+    'sample': 'This is how Zone Coach will sound on your run.',
+  };
+
+  // ---- keys ----
+  static String kmKey(int n) => 'km_$n';
+  static String splitKey(int m, int s) => 'split_${m}_$s';
+  static String hrKey(int bpm) => 'hr_$bpm';
+  static String distanceKey(int tenths) => 'dist_$tenths';
+  static String secondsKey(int s) => 'time_s_$s';
+  static String minutesKey(int m) => 'time_m_$m';
+  static String hoursKey(int h, int m) => 'time_h_${h}_$m';
+
+  /// Every clip key → the exact text the voice model should say.
+  static Map<String, String> catalogue() {
+    final c = <String, String>{...fixed};
+    for (var n = 1; n <= maxKm; n++) {
+      c[kmKey(n)] = '${_cap(words(n))} ${n == 1 ? 'kilometre' : 'kilometres'}.';
+    }
+    for (var m = paceMinutes.$1; m <= paceMinutes.$2; m++) {
+      for (var s = 0; s < 60; s++) {
+        c[splitKey(m, s)] = 'Split, ${paceWords(m, s)}.';
+      }
+    }
+    for (var b = hrRange.$1; b <= hrRange.$2; b++) {
+      c[hrKey(b)] = 'Heart rate, ${bpmWords(b)}.';
+    }
+    for (var t = 0; t <= maxDistanceTenths; t++) {
+      c[distanceKey(t)] = '${_cap(distanceWords(t))}.';
+    }
+    for (var s = 1; s < 60; s++) {
+      c[secondsKey(s)] = 'Time, ${words(s)} ${s == 1 ? 'second' : 'seconds'}.';
+    }
+    for (var m = 1; m < 60; m++) {
+      c[minutesKey(m)] = 'Time, ${words(m)} ${m == 1 ? 'minute' : 'minutes'}.';
+    }
+    for (var h = 1; h <= maxHours; h++) {
+      for (var m = 0; m < 60; m++) {
+        final hours = '${words(h)} ${h == 1 ? 'hour' : 'hours'}';
+        c[hoursKey(h, m)] = m == 0
+            ? 'Time, $hours.'
+            : 'Time, $hours ${words(m)} ${m == 1 ? 'minute' : 'minutes'}.';
+      }
+    }
+    return c;
+  }
+
+  // ---- spoken-number helpers (what runners actually say) ----
+
+  static const _ones = [
+    'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', //
+    'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen',
+    'sixteen', 'seventeen', 'eighteen', 'nineteen',
+  ];
+  static const _tens = [
+    '', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', //
+    'eighty', 'ninety',
+  ];
+
+  /// 0–999 in words: 42 → "forty-two", 105 → "one hundred and five".
+  static String words(int n) {
+    assert(n >= 0 && n < 1000);
+    if (n < 20) return _ones[n];
+    if (n < 100) {
+      final t = _tens[n ~/ 10];
+      return n % 10 == 0 ? t : '$t-${_ones[n % 10]}';
+    }
+    final rest = n % 100;
+    final h = '${_ones[n ~/ 100]} hundred';
+    return rest == 0 ? h : '$h and ${words(rest)}';
+  }
+
+  /// Pace "5:32" → "five thirty-two"; "5:05" → "five oh five";
+  /// "5:00" → "five minutes flat".
+  static String paceWords(int m, int s) {
+    if (s == 0) return '${words(m)} minutes flat';
+    if (s < 10) return '${words(m)} oh ${words(s)}';
+    return '${words(m)} ${words(s)}';
+  }
+
+  /// Heart rate the way runners say it: 152 → "one fifty-two",
+  /// 105 → "one oh five", 100 → "one hundred", 98 → "ninety-eight".
+  static String bpmWords(int b) {
+    if (b < 100) return words(b);
+    final h = words(b ~/ 100);
+    final r = b % 100;
+    if (r == 0) return '$h hundred';
+    if (r < 10) return '$h oh ${words(r)}';
+    return '$h ${words(r)}';
+  }
+
+  /// 56 tenths → "five point six kilometres"; 50 → "five kilometres".
+  static String distanceWords(int tenths) {
+    final whole = tenths ~/ 10;
+    final frac = tenths % 10;
+    final unit = tenths == 10 ? 'kilometre' : 'kilometres';
+    return frac == 0
+        ? '${words(whole)} $unit'
+        : '${words(whole)} point ${words(frac)} $unit';
+  }
+
+  static String _cap(String s) => s[0].toUpperCase() + s.substring(1);
+}
