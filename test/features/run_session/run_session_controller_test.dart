@@ -1,0 +1,251 @@
+// Test fakes keep their stream controllers open for the test's lifetime.
+// ignore_for_file: close_sinks
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:zone_coach/core/database/app_database.dart';
+import 'package:zone_coach/features/run_session/application/run_session_controller.dart';
+import 'package:zone_coach/features/run_session/data/run_recorder.dart';
+import 'package:zone_coach/features/run_session/domain/run_tracker.dart';
+import 'package:zone_coach/features/settings/data/settings_repository.dart';
+import 'package:zone_coach/sensors/heart_rate/heart_rate_provider.dart';
+import 'package:zone_coach/sensors/location/location_fix.dart';
+import 'package:zone_coach/sensors/location/location_source.dart';
+
+import '../../support/gps_track.dart';
+import '../../support/test_database.dart';
+import 'spoken_and_queue_test.dart' show FakeVoice;
+
+class FakeLocation implements LocationSource {
+  final fixes = StreamController<LocationFix>.broadcast();
+  LocationReadiness readiness = LocationReadiness.ready;
+  bool? background;
+
+  @override
+  Future<LocationReadiness> check({bool request = false}) async => readiness;
+  @override
+  Stream<LocationFix> track({required bool background}) {
+    this.background = background;
+    return fixes.stream;
+  }
+
+  @override
+  Future<void> openAppSettings() async {}
+  @override
+  Future<void> openLocationSettings() async {}
+}
+
+class FakeHr implements HeartRateProvider {
+  final _samples = StreamController<HrSample>.broadcast();
+  final _states = StreamController<SensorState>.broadcast();
+  bool started = false;
+
+  void emit(int bpm, DateTime t) =>
+      _samples.add(HrSample(bpm: bpm, timestamp: t, source: HrSourceKind.ble));
+
+  @override
+  HrSourceKind get kind => HrSourceKind.ble;
+  @override
+  Stream<HrSample> get samples => _samples.stream;
+  @override
+  Stream<SensorState> get states => _states.stream;
+  @override
+  SensorState get state => const SensorState(SensorStatus.connected);
+  @override
+  Future<void> start() async => started = true;
+  @override
+  Future<void> stop() async => started = false;
+}
+
+class _NoopTimer implements Timer {
+  @override
+  void cancel() {}
+  @override
+  bool get isActive => true;
+  @override
+  int get tick => 0;
+}
+
+void main() {
+  late AppDatabase db;
+  late FakeLocation location;
+  late FakeHr hr;
+  late FakeVoice voice;
+  late DateTime now;
+  late RunSessionController c;
+  late SettingsRepository settings;
+  final t0 = DateTime(2026, 12, 1, 7);
+
+  RunSessionController build({bool withSensor = true}) => RunSessionController(
+    location: location,
+    recorder: RunRecorder(db),
+    settings: settings,
+    voice: voice,
+    heartRateFactory: (s) => withSensor ? hr : null,
+    clock: () => now,
+    timerFactory: (_, _) => _NoopTimer(),
+  );
+
+  /// Advance one simulated second: GPS fix + HR sample + tick.
+  Future<void> second(int i, {double speed = 3.0, int? bpm = 150}) async {
+    now = t0.add(Duration(seconds: i));
+    location.fixes.add(fixAt(now, northMetres: i * speed));
+    if (bpm != null) hr.emit(bpm, now);
+    await pumpEventQueue();
+    c.tick();
+  }
+
+  setUp(() {
+    db = newTestDatabase();
+    settings = SettingsRepository(db);
+    location = FakeLocation();
+    hr = FakeHr();
+    voice = FakeVoice();
+    now = t0;
+  });
+
+  tearDown(() async {
+    await db.close();
+  });
+
+  test('refuses to start without location permission', () async {
+    location.readiness = LocationReadiness.deniedForever;
+    c = build();
+    expect(await c.start(), StartProblem.locationBlocked);
+    expect(c.state.value.phase, RunPhase.idle);
+    expect(await db.select(db.runs).get(), isEmpty);
+  });
+
+  test('full run: records, saves incrementally, completes', () async {
+    c = build();
+    expect(await c.start(), StartProblem.none);
+    expect(c.state.value.phase, RunPhase.running);
+    expect(location.background, isTrue);
+    expect(hr.started, isTrue);
+
+    for (var i = 1; i <= 12; i++) {
+      await second(i);
+    }
+    await pumpEventQueue();
+    // After 12 ticks with saveEvery = 5, data has been saved twice.
+    final midRun = await db.select(db.runs).getSingle();
+    expect(midRun.status, RunStatus.recording);
+    expect(midRun.distanceM, greaterThan(20));
+    expect(midRun.avgHr, 150);
+    expect(await db.select(db.gpsPoints).get(), hasLength(10));
+
+    final id = await c.stop();
+    final run = await db.select(db.runs).getSingle();
+    expect(run.id, id);
+    expect(run.status, RunStatus.completed);
+    expect(run.endedAt, t0.add(const Duration(seconds: 12)));
+    expect(run.distanceM, closeTo(36, 6));
+    expect(run.hrSource, HrSourceKind.ble);
+    expect(await db.select(db.gpsPoints).get(), hasLength(12));
+    expect(await db.select(db.hrSamples).get(), hasLength(12));
+    expect(c.state.value.phase, RunPhase.finished);
+    expect(hr.started, isFalse);
+  });
+
+  test('announces start and the first kilometre split', () async {
+    c = build();
+    await c.start();
+    for (var i = 1; i <= 301; i++) {
+      await second(i, speed: 1000 / 300);
+    }
+    await pumpEventQueue();
+    expect(voice.spoken.first, 'Run started.');
+    expect(
+      voice.spoken.any((s) => s.startsWith('1 kilometre. Split 5 ')),
+      isTrue,
+      reason: voice.spoken.join(' | '),
+    );
+  });
+
+  test('says when the heart-rate signal is lost and comes back', () async {
+    c = build();
+    await c.start();
+    for (var i = 1; i <= 5; i++) {
+      await second(i);
+    }
+    for (var i = 6; i <= 20; i++) {
+      await second(i, bpm: null); // sensor silent for 15 s
+    }
+    expect(c.state.value.hrStale, isTrue);
+    await second(21);
+    await pumpEventQueue();
+    expect(voice.spoken, contains('Heart rate signal lost.'));
+    expect(voice.spoken.last, 'Heart rate signal back.');
+  });
+
+  test('without a sensor the run still records and says so', () async {
+    c = build(withSensor: false);
+    await c.start();
+    await second(1, bpm: null);
+    await pumpEventQueue();
+    expect(voice.spoken.first, contains('No heart rate sensor'));
+    expect(c.state.value.hasSensor, isFalse);
+  });
+
+  test('pause stops distance; resume continues', () async {
+    c = build();
+    await c.start();
+    for (var i = 1; i <= 10; i++) {
+      await second(i);
+    }
+    await c.pause();
+    final d = c.state.value.distanceM;
+    expect(c.state.value.phase, RunPhase.paused);
+    for (var i = 11; i <= 30; i++) {
+      await second(i);
+    }
+    expect(c.state.value.distanceM, d);
+    c.resume();
+    for (var i = 31; i <= 40; i++) {
+      await second(i);
+    }
+    expect(c.state.value.distanceM, greaterThan(d + 20));
+  });
+
+  test(
+    'crash recovery: an unfinished run can be saved with real totals',
+    () async {
+      c = build();
+      await c.start();
+      for (var i = 1; i <= 10; i++) {
+        await second(i);
+      }
+      await pumpEventQueue();
+      // Simulate the app being killed: no stop(), new recorder instance.
+      final recorder = RunRecorder(db);
+      final unfinished = await recorder.findUnfinished();
+      expect(unfinished, isNotNull);
+      await recorder.recoverUnfinished(unfinished!);
+      final run = await db.select(db.runs).getSingle();
+      expect(run.status, RunStatus.completed);
+      expect(run.endedAt, isNotNull);
+      expect(run.distanceM, greaterThan(20));
+    },
+  );
+
+  test('discarding a finished run deletes it and its samples', () async {
+    c = build();
+    await c.start();
+    for (var i = 1; i <= 6; i++) {
+      await second(i);
+    }
+    await c.stop();
+    await c.discardFinished();
+    expect(await db.select(db.runs).get(), isEmpty);
+    expect(await db.select(db.gpsPoints).get(), isEmpty);
+    expect(c.state.value.phase, RunPhase.idle);
+  });
+
+  test('GPS quality is reported in state', () async {
+    c = build();
+    await c.start();
+    expect(c.state.value.gps, GpsQuality.searching);
+    await second(1);
+    expect(c.state.value.gps, GpsQuality.good);
+  });
+}

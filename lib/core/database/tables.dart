@@ -75,6 +75,7 @@ class GpsPoints extends Table {
   Set<Column> get primaryKey => {runId, seq};
 }
 
+@DataClassName('HrSampleRow')
 class HrSamples extends Table {
   TextColumn get runId =>
       text().references(Runs, #id, onDelete: KeyAction.cascade)();

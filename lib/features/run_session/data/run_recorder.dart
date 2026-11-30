@@ -1,0 +1,161 @@
+import 'package:drift/drift.dart';
+
+import '../../../core/database/app_database.dart';
+import '../domain/run_analysis.dart';
+
+/// Running totals written to the run row on every save, so a run that is
+/// interrupted (crash, battery dies, app killed) can be recovered with
+/// correct numbers up to the last save.
+class RunAggregate {
+  const RunAggregate({
+    required this.distanceM,
+    required this.movingTime,
+    required this.elapsed,
+    this.avgHr,
+    this.maxHr,
+    this.hrSource,
+  });
+
+  final double distanceM;
+  final Duration movingTime;
+  final Duration elapsed;
+  final int? avgHr;
+  final int? maxHr;
+  final HrSourceKind? hrSource;
+
+  RunsCompanion toCompanion() => RunsCompanion(
+    distanceM: Value(distanceM),
+    movingTimeMs: Value(movingTime.inMilliseconds),
+    elapsedTimeMs: Value(elapsed.inMilliseconds),
+    avgHr: Value(avgHr),
+    maxHr: Value(maxHr),
+    hrSource: Value(hrSource),
+    updatedAt: Value(DateTime.now()),
+  );
+}
+
+class RunDetails {
+  const RunDetails({
+    required this.run,
+    required this.splits,
+    required this.hrQuality,
+    required this.gpsPointCount,
+    required this.gpsRejectedCount,
+  });
+
+  final Run run;
+  final List<StoredSplit> splits;
+  final HrQuality hrQuality;
+  final int gpsPointCount;
+  final int gpsRejectedCount;
+}
+
+/// Writes a run to the database incrementally while it is being recorded.
+class RunRecorder {
+  RunRecorder(this._db);
+
+  final AppDatabase _db;
+
+  Future<String> createRun(DateTime startedAt) async {
+    final row = await _db
+        .into(_db.runs)
+        .insertReturning(
+          RunsCompanion.insert(
+            startedAt: startedAt,
+            status: RunStatus.recording,
+          ),
+        );
+    return row.id;
+  }
+
+  /// Appends buffered samples and updates totals in one transaction, so the
+  /// database never holds samples without matching totals or vice versa.
+  Future<void> save({
+    required String runId,
+    required List<GpsPointsCompanion> gps,
+    required List<HrSamplesCompanion> hr,
+    required RunAggregate aggregate,
+  }) => _db.transaction(() async {
+    await _db.batch((b) {
+      b.insertAll(_db.gpsPoints, gps);
+      b.insertAll(_db.hrSamples, hr);
+    });
+    await (_db.update(
+      _db.runs,
+    )..where((r) => r.id.equals(runId))).write(aggregate.toCompanion());
+  });
+
+  Future<void> complete(String runId, DateTime endedAt) =>
+      (_db.update(_db.runs)..where((r) => r.id.equals(runId))).write(
+        RunsCompanion(
+          status: const Value(RunStatus.completed),
+          endedAt: Value(endedAt),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+
+  /// Permanently deletes a run and its samples (cascade).
+  Future<void> delete(String runId) =>
+      (_db.delete(_db.runs)..where((r) => r.id.equals(runId))).go();
+
+  /// A run left in "recording" state by a crash or a killed app.
+  Future<Run?> findUnfinished({String? excludingId}) async {
+    final q = _db.select(_db.runs)
+      ..where((r) => r.status.equalsValue(RunStatus.recording))
+      ..orderBy([(r) => OrderingTerm.desc(r.startedAt)])
+      ..limit(1);
+    final run = await q.getSingleOrNull();
+    return run?.id == excludingId ? null : run;
+  }
+
+  /// Saves an interrupted run using the totals from its last save. The end
+  /// time is the last sample we actually have — never invented.
+  Future<void> recoverUnfinished(Run run) async {
+    final lastGps = _db.gpsPoints.timestamp.max();
+    final lastHr = _db.hrSamples.timestamp.max();
+    final g =
+        await (_db.selectOnly(_db.gpsPoints)
+              ..addColumns([lastGps])
+              ..where(_db.gpsPoints.runId.equals(run.id)))
+            .getSingle();
+    final h =
+        await (_db.selectOnly(_db.hrSamples)
+              ..addColumns([lastHr])
+              ..where(_db.hrSamples.runId.equals(run.id)))
+            .getSingle();
+    final candidates = [
+      g.read(lastGps),
+      h.read(lastHr),
+      run.startedAt.add(Duration(milliseconds: run.elapsedTimeMs)),
+    ].whereType<DateTime>().toList()..sort();
+    await complete(run.id, candidates.last);
+  }
+
+  Future<RunDetails?> loadDetails(String runId) async {
+    final run = await (_db.select(
+      _db.runs,
+    )..where((r) => r.id.equals(runId))).getSingleOrNull();
+    if (run == null) return null;
+    final points =
+        await (_db.select(_db.gpsPoints)
+              ..where((p) => p.runId.equals(runId))
+              ..orderBy([(p) => OrderingTerm.asc(p.seq)]))
+            .get();
+    final hrTimes =
+        await (_db.selectOnly(_db.hrSamples)
+              ..addColumns([_db.hrSamples.timestamp])
+              ..where(_db.hrSamples.runId.equals(runId)))
+            .map((r) => r.read(_db.hrSamples.timestamp)!)
+            .get();
+    final accepted = points.where((p) => p.accepted).toList();
+    return RunDetails(
+      run: run,
+      splits: computeSplits([
+        for (final p in accepted) (p.timestamp, p.distanceM),
+      ]),
+      hrQuality: computeHrQuality(hrTimes),
+      gpsPointCount: points.length,
+      gpsRejectedCount: points.length - accepted.length,
+    );
+  }
+}

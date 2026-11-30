@@ -69,6 +69,7 @@ class RunTracker {
   int? get avgHr => _hrCount == 0 ? null : (_hrSum / _hrCount).round();
   int? get maxHr => _maxHr;
   HrSample? get lastHr => _lastHr;
+  LocationFix? get lastFix => _lastFix;
 
   /// Average pace (s/km) over moving time.
   double? get avgPaceSecPerKm => distanceM < 50

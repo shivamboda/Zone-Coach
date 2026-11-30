@@ -1963,7 +1963,7 @@ class GpsPointsCompanion extends UpdateCompanion<GpsPoint> {
 }
 
 class $HrSamplesTable extends HrSamples
-    with TableInfo<$HrSamplesTable, HrSample> {
+    with TableInfo<$HrSamplesTable, HrSampleRow> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -2027,7 +2027,7 @@ class $HrSamplesTable extends HrSamples
   static const String $name = 'hr_samples';
   @override
   VerificationContext validateIntegrity(
-    Insertable<HrSample> instance, {
+    Insertable<HrSampleRow> instance, {
     bool isInserting = false,
   }) {
     final context = VerificationContext();
@@ -2070,9 +2070,9 @@ class $HrSamplesTable extends HrSamples
   @override
   Set<GeneratedColumn> get $primaryKey => {runId, seq};
   @override
-  HrSample map(Map<String, dynamic> data, {String? tablePrefix}) {
+  HrSampleRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return HrSample(
+    return HrSampleRow(
       runId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}run_id'],
@@ -2107,13 +2107,13 @@ class $HrSamplesTable extends HrSamples
       const EnumNameConverter<HrSourceKind>(HrSourceKind.values);
 }
 
-class HrSample extends DataClass implements Insertable<HrSample> {
+class HrSampleRow extends DataClass implements Insertable<HrSampleRow> {
   final String runId;
   final int seq;
   final DateTime timestamp;
   final int bpm;
   final HrSourceKind source;
-  const HrSample({
+  const HrSampleRow({
     required this.runId,
     required this.seq,
     required this.timestamp,
@@ -2145,12 +2145,12 @@ class HrSample extends DataClass implements Insertable<HrSample> {
     );
   }
 
-  factory HrSample.fromJson(
+  factory HrSampleRow.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return HrSample(
+    return HrSampleRow(
       runId: serializer.fromJson<String>(json['runId']),
       seq: serializer.fromJson<int>(json['seq']),
       timestamp: serializer.fromJson<DateTime>(json['timestamp']),
@@ -2174,21 +2174,21 @@ class HrSample extends DataClass implements Insertable<HrSample> {
     };
   }
 
-  HrSample copyWith({
+  HrSampleRow copyWith({
     String? runId,
     int? seq,
     DateTime? timestamp,
     int? bpm,
     HrSourceKind? source,
-  }) => HrSample(
+  }) => HrSampleRow(
     runId: runId ?? this.runId,
     seq: seq ?? this.seq,
     timestamp: timestamp ?? this.timestamp,
     bpm: bpm ?? this.bpm,
     source: source ?? this.source,
   );
-  HrSample copyWithCompanion(HrSamplesCompanion data) {
-    return HrSample(
+  HrSampleRow copyWithCompanion(HrSamplesCompanion data) {
+    return HrSampleRow(
       runId: data.runId.present ? data.runId.value : this.runId,
       seq: data.seq.present ? data.seq.value : this.seq,
       timestamp: data.timestamp.present ? data.timestamp.value : this.timestamp,
@@ -2199,7 +2199,7 @@ class HrSample extends DataClass implements Insertable<HrSample> {
 
   @override
   String toString() {
-    return (StringBuffer('HrSample(')
+    return (StringBuffer('HrSampleRow(')
           ..write('runId: $runId, ')
           ..write('seq: $seq, ')
           ..write('timestamp: $timestamp, ')
@@ -2214,7 +2214,7 @@ class HrSample extends DataClass implements Insertable<HrSample> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is HrSample &&
+      (other is HrSampleRow &&
           other.runId == this.runId &&
           other.seq == this.seq &&
           other.timestamp == this.timestamp &&
@@ -2222,7 +2222,7 @@ class HrSample extends DataClass implements Insertable<HrSample> {
           other.source == this.source);
 }
 
-class HrSamplesCompanion extends UpdateCompanion<HrSample> {
+class HrSamplesCompanion extends UpdateCompanion<HrSampleRow> {
   final Value<String> runId;
   final Value<int> seq;
   final Value<DateTime> timestamp;
@@ -2249,7 +2249,7 @@ class HrSamplesCompanion extends UpdateCompanion<HrSample> {
        timestamp = Value(timestamp),
        bpm = Value(bpm),
        source = Value(source);
-  static Insertable<HrSample> custom({
+  static Insertable<HrSampleRow> custom({
     Expression<String>? runId,
     Expression<int>? seq,
     Expression<DateTime>? timestamp,
@@ -3720,7 +3720,7 @@ final class $$RunsTableReferences
     );
   }
 
-  static MultiTypedResultKey<$HrSamplesTable, List<HrSample>>
+  static MultiTypedResultKey<$HrSamplesTable, List<HrSampleRow>>
   _hrSamplesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.hrSamples,
     aliasName: 'runs__id__hr_samples__run_id',
@@ -4357,7 +4357,7 @@ class $$RunsTableTableManager
                         await $_getPrefetchedDataByColumns<
                           Run,
                           $RunsTable,
-                          HrSample,
+                          HrSampleRow,
                           $HrSamplesTable
                         >(
                           currentTable: table,
@@ -4845,7 +4845,7 @@ typedef $$HrSamplesTableUpdateCompanionBuilder = HrSamplesCompanion Function({
 });
 
 final class $$HrSamplesTableReferences
-    extends BaseReferences<_$AppDatabase, $HrSamplesTable, HrSample> {
+    extends BaseReferences<_$AppDatabase, $HrSamplesTable, HrSampleRow> {
   $$HrSamplesTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
   static $RunsTable _runIdTable(_$AppDatabase db) =>
@@ -5023,14 +5023,14 @@ class $$HrSamplesTableTableManager
         RootTableManager<
           _$AppDatabase,
           $HrSamplesTable,
-          HrSample,
+          HrSampleRow,
           $$HrSamplesTableFilterComposer,
           $$HrSamplesTableOrderingComposer,
           $$HrSamplesTableAnnotationComposer,
           $$HrSamplesTableCreateCompanionBuilder,
           $$HrSamplesTableUpdateCompanionBuilder,
-          (HrSample, $$HrSamplesTableReferences),
-          HrSample,
+          (HrSampleRow, $$HrSamplesTableReferences),
+          HrSampleRow,
           PrefetchHooks Function({bool runId})
         > {
   $$HrSamplesTableTableManager(_$AppDatabase db, $HrSamplesTable table)
@@ -5079,7 +5079,7 @@ class $$HrSamplesTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$HrSamplesTable, HrSample>(table),
+                  e.readTable<$HrSamplesTable, HrSampleRow>(table),
                   $$HrSamplesTableReferences(db, table, e),
                 ),
               )
@@ -5132,14 +5132,14 @@ typedef $$HrSamplesTableProcessedTableManager =
     ProcessedTableManager<
       _$AppDatabase,
       $HrSamplesTable,
-      HrSample,
+      HrSampleRow,
       $$HrSamplesTableFilterComposer,
       $$HrSamplesTableOrderingComposer,
       $$HrSamplesTableAnnotationComposer,
       $$HrSamplesTableCreateCompanionBuilder,
       $$HrSamplesTableUpdateCompanionBuilder,
-      (HrSample, $$HrSamplesTableReferences),
-      HrSample,
+      (HrSampleRow, $$HrSamplesTableReferences),
+      HrSampleRow,
       PrefetchHooks Function({bool runId})
     >;
 typedef $$RecoverySessionsTableCreateCompanionBuilder =

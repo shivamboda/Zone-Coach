@@ -2,26 +2,83 @@ import 'package:flutter/material.dart' show ThemeMode;
 
 import '../../../core/database/app_database.dart';
 
-/// Persists user preferences in the local database.
+/// The heart-rate sensor the user picked.
+class SavedSensor {
+  const SavedSensor({required this.id, required this.name});
+
+  /// Id used for the developer-only simulated sensor.
+  static const simulatedId = 'simulated';
+
+  final String id;
+  final String name;
+  bool get isSimulated => id == simulatedId;
+}
+
+/// Persists user preferences in the local database (key/value table).
 class SettingsRepository {
   SettingsRepository(this._db);
 
   final AppDatabase _db;
 
   static const _themeKey = 'theme_mode';
+  static const _sensorIdKey = 'hr_sensor_id';
+  static const _sensorNameKey = 'hr_sensor_name';
+  static const _voiceKey = 'voice_enabled';
 
-  Stream<ThemeMode> watchThemeMode() {
-    final q = _db.select(_db.appSettings)
-      ..where((s) => s.key.equals(_themeKey));
-    return q.watchSingleOrNull().map((row) => _parseTheme(row?.value));
+  // ---- generic helpers ----
+  Stream<String?> _watch(String key) {
+    final q = _db.select(_db.appSettings)..where((s) => s.key.equals(key));
+    return q.watchSingleOrNull().map((row) => row?.value);
   }
 
-  Future<void> setThemeMode(ThemeMode mode) => _db
+  Future<String?> _get(String key) async {
+    final q = _db.select(_db.appSettings)..where((s) => s.key.equals(key));
+    return (await q.getSingleOrNull())?.value;
+  }
+
+  Future<void> _set(String key, String value) => _db
       .into(_db.appSettings)
-      .insertOnConflictUpdate(AppSetting(key: _themeKey, value: mode.name));
+      .insertOnConflictUpdate(AppSetting(key: key, value: value));
+
+  Future<void> _remove(String key) =>
+      (_db.delete(_db.appSettings)..where((s) => s.key.equals(key))).go();
+
+  // ---- theme ----
+  Stream<ThemeMode> watchThemeMode() => _watch(_themeKey).map(_parseTheme);
+
+  Future<void> setThemeMode(ThemeMode mode) => _set(_themeKey, mode.name);
 
   static ThemeMode _parseTheme(String? value) => ThemeMode.values.firstWhere(
     (m) => m.name == value,
     orElse: () => ThemeMode.system,
   );
+
+  // ---- heart-rate sensor ----
+  Stream<SavedSensor?> watchSensor() => _watch(_sensorIdKey).asyncMap(
+    (id) async => id == null
+        ? null
+        : SavedSensor(id: id, name: await _get(_sensorNameKey) ?? 'Sensor'),
+  );
+
+  Future<SavedSensor?> getSensor() async {
+    final id = await _get(_sensorIdKey);
+    if (id == null) return null;
+    return SavedSensor(id: id, name: await _get(_sensorNameKey) ?? 'Sensor');
+  }
+
+  Future<void> setSensor(SavedSensor? sensor) => _db.transaction(() async {
+    if (sensor == null) {
+      await _remove(_sensorIdKey);
+      await _remove(_sensorNameKey);
+    } else {
+      await _set(_sensorNameKey, sensor.name);
+      await _set(_sensorIdKey, sensor.id);
+    }
+  });
+
+  // ---- voice ----
+  Stream<bool> watchVoiceEnabled() =>
+      _watch(_voiceKey).map((v) => v != 'false');
+  Future<bool> getVoiceEnabled() async => await _get(_voiceKey) != 'false';
+  Future<void> setVoiceEnabled(bool on) => _set(_voiceKey, '$on');
 }
