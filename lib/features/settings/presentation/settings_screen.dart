@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/design_system/tokens.dart';
+import '../../run_session/domain/spoken.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -66,10 +67,17 @@ class SettingsScreen extends ConsumerWidget {
           ),
           ListTile(
             leading: const Icon(Icons.record_voice_over_outlined),
-            title: const Text('Voice'),
-            subtitle: const Text('Choose a clearer voice and speaking speed'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push('/voice'),
+            title: const Text('Test voice'),
+            subtitle: const Text('Hear a sample run announcement'),
+            trailing: const Icon(Icons.play_arrow_rounded),
+            onTap: () {
+              final s = Spoken.splitUtterance(
+                km: 2,
+                duration: const Duration(minutes: 5, seconds: 32),
+                avgHr: 152,
+              );
+              ref.read(voiceOutputProvider).speak(s.text, clips: s.clips);
+            },
           ),
           ListTile(
             leading: const Icon(Icons.battery_alert_outlined),

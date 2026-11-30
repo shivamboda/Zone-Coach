@@ -33,9 +33,6 @@ class NaturalVoiceOutput implements VoiceOutput {
   /// Folder under assets/voice/ holding this voice's clips.
   final String voice;
 
-  /// When false, everything goes to the phone's TTS (user preference).
-  bool enabled = true;
-
   final _log = Logger('NaturalVoice');
   AudioPlayer? _player;
   AudioSession? _session;
@@ -90,7 +87,6 @@ class NaturalVoiceOutput implements VoiceOutput {
 
   /// True if every clip exists, so the sentence can play naturally.
   bool canPlay(List<String> clips) =>
-      enabled &&
       clips.isNotEmpty &&
       (_available?.containsAll(clips) ?? false) &&
       _player != null;
@@ -99,7 +95,7 @@ class NaturalVoiceOutput implements VoiceOutput {
   Future<void> speak(String text, {List<String> clips = const []}) async {
     await init();
     if (!canPlay(clips)) {
-      if (clips.isNotEmpty && enabled) {
+      if (clips.isNotEmpty) {
         _log.fine('Missing clips for "$text"; using phone TTS');
       }
       return _fallback.speak(text);

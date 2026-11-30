@@ -71,27 +71,10 @@ final locationSourceProvider = Provider<LocationSource>(
   (ref) => GeolocatorLocationSource(),
 );
 
-/// The real text-to-speech engine (also used by Settings → Voice).
-final ttsProvider = Provider(
-  (ref) => TtsVoiceOutput(ref.watch(settingsRepositoryProvider)),
-);
-
-/// Natural pre-recorded voice with phone-TTS fallback. This is what runs
-/// speak through.
-final naturalVoiceProvider = Provider((ref) {
-  final v = NaturalVoiceOutput(fallback: ref.watch(ttsProvider));
-  ref.listen(
-    naturalVoiceEnabledProvider,
-    (_, next) => v.enabled = next.value ?? true,
-    fireImmediately: true,
-  );
-  return v;
-});
+/// Natural pre-recorded voice, with the phone's TTS as automatic backup.
+/// Everything a run says goes through this.
 final voiceOutputProvider = Provider<VoiceOutput>(
-  (ref) => ref.watch(naturalVoiceProvider),
-);
-final naturalVoiceEnabledProvider = StreamProvider(
-  (ref) => ref.watch(settingsRepositoryProvider).watchNaturalVoice(),
+  (ref) => NaturalVoiceOutput(fallback: TtsVoiceOutput()),
 );
 final bleScannerProvider = Provider((ref) => BleScanner());
 
