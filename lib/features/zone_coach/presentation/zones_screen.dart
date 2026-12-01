@@ -60,9 +60,7 @@ class _ZonesScreenState extends ConsumerState<ZonesScreen> {
         padding: const EdgeInsets.all(AppSpacing.md),
         children: [
           Text(
-            'Zones are based on your maximum heart rate. Enter your age for '
-            'an estimate, or your measured max if you know it — it is more '
-            'accurate.',
+            'Based on your maximum heart rate.',
             style: theme.textTheme.bodyMedium?.copyWith(color: muted),
           ),
           const SizedBox(height: AppSpacing.lg),
@@ -94,7 +92,7 @@ class _ZonesScreenState extends ConsumerState<ZonesScreen> {
           const SizedBox(height: AppSpacing.lg),
           if (zones == null)
             const EmptyState(
-              icon: Icons.monitor_heart_outlined,
+              icon: Icons.monitor_heart_rounded,
               title: 'Enter your age',
               message: 'Your five zones will appear here.',
             )
@@ -117,8 +115,7 @@ class _ZonesScreenState extends ConsumerState<ZonesScreen> {
             for (var z = 5; z >= 1; z--) _ZoneRow(zones: zones, zone: z),
             const SizedBox(height: AppSpacing.md),
             Text(
-              'Zone 2 is the classic "easy run" zone: you can hold a '
-              'conversation. Most of your running should be here.',
+              'Zone 2 is easy, conversational pace. Most runs belong here.',
               style: theme.textTheme.bodyMedium?.copyWith(color: muted),
             ),
           ],

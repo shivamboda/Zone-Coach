@@ -37,16 +37,13 @@ class RoutesScreen extends ConsumerWidget {
         data: (list) => list.isEmpty
             ? GuideEmptyState(
                 icon: Icons.blur_on_rounded,
-                title: 'Race your past self',
+                title: 'No routes yet',
                 steps: [
-                  'Run any course — a park loop, your usual 5 km.',
+                  'Run any course, such as a park loop.',
                   'Run it again. Zone Coach spots that it\'s the same route.',
                   'From the third time on, your ghost ($which) races you, '
                       'with updates in your earbuds every $every.',
                 ],
-                footnote:
-                    'Routes are matched automatically, even with '
-                    'GPS wobble. Everything stays on your phone.',
               )
             : ListView(
                 padding: const EdgeInsets.fromLTRB(
@@ -55,17 +52,7 @@ class RoutesScreen extends ConsumerWidget {
                   AppSpacing.md,
                   AppSpacing.xl,
                 ),
-                children: [
-                  Text(
-                    'Routes are detected automatically. Start running one and '
-                    'your ghost joins you after the first 300 m.',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  for (final r in list) _RouteCard(item: r),
-                ],
+                children: [for (final r in list) _RouteCard(item: r)],
               ),
       ),
     );

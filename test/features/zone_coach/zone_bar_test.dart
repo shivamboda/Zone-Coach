@@ -46,7 +46,7 @@ void main() {
 
   testWidgets('below zone 1 says so', (tester) async {
     await pump(tester, current: 0);
-    expect(find.text('BELOW ZONE 1 — WARMING UP'), findsOneWidget);
+    expect(find.text('BELOW ZONE 1'), findsOneWidget);
   });
 
   testWidgets('current = target: in-zone badge, no TARGET tag', (tester) async {

@@ -39,7 +39,7 @@ class RouteDetailScreen extends ConsumerWidget {
           if (route != null)
             IconButton(
               tooltip: 'Rename',
-              icon: const Icon(Icons.edit_outlined),
+              icon: const Icon(Icons.edit_rounded),
               onPressed: () => _rename(context, ref, route),
             ),
         ],
@@ -75,7 +75,7 @@ class RouteDetailScreen extends ConsumerWidget {
           Text('Attempts', style: theme.textTheme.titleLarge),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            'Fastest first. Tap one to race it next time.',
+            'Tap a run to race it next time',
             style: theme.textTheme.bodyMedium?.copyWith(color: muted),
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -216,7 +216,7 @@ class _ProgressChart extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
-          'Finish time per run, oldest to newest. Lower is faster.',
+          'Finish time · lower is faster',
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),

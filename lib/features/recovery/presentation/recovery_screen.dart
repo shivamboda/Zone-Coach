@@ -350,7 +350,7 @@ class _TrendChart extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
-          'Drop in bpm per test (last ${recent.length}). Higher is better.',
+          'Drop in bpm · higher is better',
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -482,7 +482,7 @@ class _Empty extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const GuideEmptyState(
     icon: Icons.monitor_heart_rounded,
-    title: 'How fast do you recover?',
+    title: 'No recovery tests yet',
     steps: [
       'During a run, push hard for a minute or two.',
       'Tap "Recovery test" on the run screen, then stand still (passive) '
@@ -490,9 +490,7 @@ class _Empty extends StatelessWidget {
       'After 2 minutes you\'ll hear how far your heart rate dropped. A '
           'bigger drop over the weeks usually means improving fitness.',
     ],
-    footnote:
-        'A training indicator, not a medical measurement. Compare trends, '
-        'not single tests.',
+    footnote: 'A training indicator, not a medical measurement.',
   );
 }
 
@@ -503,9 +501,8 @@ class _Disclaimer extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Text(
-      'Recovery is a training indicator, not a medical measurement. '
-      'Results vary with heat, sleep, caffeine and how hard the effort was, '
-      'so compare trends over weeks rather than single tests.',
+      'A training indicator, not a medical measurement.',
+      textAlign: TextAlign.center,
       style: theme.textTheme.bodySmall?.copyWith(
         color: theme.colorScheme.onSurfaceVariant,
       ),

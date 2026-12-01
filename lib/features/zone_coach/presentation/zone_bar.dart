@@ -29,10 +29,10 @@ class ZoneBar extends StatelessWidget {
     final theme = Theme.of(context);
     final (label, color) = switch (status) {
       ZoneStatus.inZone => ('IN TARGET ZONE', theme.colorScheme.primary),
-      ZoneStatus.above => ('ABOVE TARGET — EASE OFF', AppColors.danger),
+      ZoneStatus.above => ('ABOVE TARGET', AppColors.danger),
       ZoneStatus.below => ('BELOW TARGET', AppColors.zones[1]),
       ZoneStatus.unknown => (
-        currentZone == 0 ? 'BELOW ZONE 1 — WARMING UP' : null,
+        currentZone == 0 ? 'BELOW ZONE 1' : null,
         theme.colorScheme.onSurfaceVariant,
       ),
     };

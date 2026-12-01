@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/design_system/components.dart';
 import '../../../core/design_system/fun_components.dart';
 import '../../../core/design_system/tokens.dart';
 import '../../../core/utils/formatters.dart';
@@ -185,43 +184,49 @@ class _BigStat extends StatelessWidget {
   }
 }
 
+/// Quiet status line: a coloured dot per signal, words only when something
+/// needs attention.
 class _StatusRow extends StatelessWidget {
   const _StatusRow({required this.state});
   final LiveRunState state;
 
   @override
   Widget build(BuildContext context) {
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    final ok = Theme.of(context).colorScheme.primary;
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final ok = theme.colorScheme.primary;
     final (gpsLabel, gpsColor) = switch (state.gps) {
-      GpsQuality.searching => ('GPS: SEARCHING', AppColors.warning),
-      GpsQuality.good => ('GPS: GOOD', ok),
-      GpsQuality.weak => ('GPS: WEAK', AppColors.warning),
-      GpsQuality.lost => ('GPS: LOST', AppColors.danger),
+      GpsQuality.searching => ('Searching for GPS', AppColors.warning),
+      GpsQuality.good => ('GPS', ok),
+      GpsQuality.weak => ('Weak GPS', AppColors.warning),
+      GpsQuality.lost => ('GPS lost', AppColors.danger),
     };
     final (hrLabel, hrColor) = !state.hasSensor
-        ? ('NO HR SENSOR', muted)
+        ? ('No sensor', muted)
         : switch (state.sensor.status) {
-            SensorStatus.connected => ('SENSOR: CONNECTED', ok),
-            SensorStatus.connecting => (
-              'SENSOR: CONNECTING',
-              AppColors.warning,
-            ),
-            SensorStatus.reconnecting => (
-              'SENSOR: RECONNECTING',
-              AppColors.warning,
-            ),
-            SensorStatus.failed => ('SENSOR: PROBLEM', AppColors.danger),
-            SensorStatus.idle => ('SENSOR: OFF', muted),
+            SensorStatus.connected => (state.sensor.deviceName ?? 'Sensor', ok),
+            SensorStatus.connecting => ('Connecting', AppColors.warning),
+            SensorStatus.reconnecting => ('Reconnecting', AppColors.warning),
+            SensorStatus.failed => ('Sensor problem', AppColors.danger),
+            SensorStatus.idle => ('Sensor off', muted),
           };
+    Widget item(String label, Color color) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 6),
+        Text(label, style: theme.textTheme.bodyMedium?.copyWith(color: muted)),
+      ],
+    );
     return Wrap(
-      spacing: AppSpacing.sm,
+      spacing: AppSpacing.lg,
       runSpacing: AppSpacing.sm,
       alignment: WrapAlignment.center,
-      children: [
-        StatusBadge(label: gpsLabel, color: gpsColor),
-        StatusBadge(label: hrLabel, color: hrColor),
-      ],
+      children: [item(gpsLabel, gpsColor), item(hrLabel, hrColor)],
     );
   }
 }

@@ -15,7 +15,7 @@ class RecoveryTestButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextButton.icon(
       onPressed: () => _choose(context),
-      icon: const Icon(Icons.timer_outlined),
+      icon: const Icon(Icons.timer_rounded),
       label: const Text('Recovery test'),
     );
   }
@@ -52,13 +52,13 @@ class RecoveryTestButton extends StatelessWidget {
                 FilledButton.icon(
                   onPressed: () => Navigator.pop(ctx, RecoveryMode.passive),
                   icon: const Icon(Icons.accessibility_new_rounded),
-                  label: const Text('Passive — stand still'),
+                  label: const Text('Passive: stand still'),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 OutlinedButton.icon(
                   onPressed: () => Navigator.pop(ctx, RecoveryMode.active),
                   icon: const Icon(Icons.directions_walk_rounded),
-                  label: const Text('Active — walk easily'),
+                  label: const Text('Active: walk slowly'),
                 ),
               ],
             ),
@@ -71,9 +71,7 @@ class RecoveryTestButton extends StatelessWidget {
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'No recent heart-rate reading — check your sensor and try again.',
-          ),
+          content: Text('No recent heart rate. Check your sensor.'),
         ),
       );
     }

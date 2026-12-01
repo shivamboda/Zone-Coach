@@ -3,11 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/providers.dart';
-import '../../../core/design_system/fun_components.dart';
 import '../../../core/design_system/tokens.dart';
 import '../../run_session/domain/spoken.dart';
 import '../data/settings_repository.dart';
 
+/// Settings in the style of modern system settings: compact one-line rows,
+/// the current value on the right, quiet section labels.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -19,8 +20,7 @@ class SettingsScreen extends ConsumerWidget {
     final sensor = ref.watch(savedSensorProvider).value;
     final voiceOn = ref.watch(voiceEnabledProvider).value ?? true;
     final autoPause = ref.watch(autoPauseProvider).value ?? false;
-    final zoneSettings = ref.watch(zoneSettingsProvider).value;
-    final zones = zoneSettings?.zones;
+    final zones = ref.watch(zoneSettingsProvider).value?.zones;
     final ghost =
         ref.watch(ghostSettingsProvider).value ?? const GhostSettings();
 
@@ -38,29 +38,20 @@ class SettingsScreen extends ConsumerWidget {
             title: 'Running',
             children: [
               _Row(
-                icon: Icons.favorite_rounded,
-                color: AppColors.danger,
-                title: 'Heart-rate sensor',
-                subtitle: sensor?.name ?? 'None selected',
+                icon: Icons.favorite_border,
+                title: 'Sensor',
+                value: sensor?.name ?? 'None',
                 onTap: () => context.push('/sensors'),
               ),
               _Row(
-                icon: Icons.monitor_heart_rounded,
-                color: AppColors.zones[2],
-                title: 'Heart-rate zones',
-                subtitle: zones == null
-                    ? 'Not set up'
-                    : 'Max ${zones.maxHr} bpm'
-                          '${zones.estimated ? ' · estimated from age' : ''}',
+                icon: Icons.monitor_heart_outlined,
+                title: 'Zones',
+                value: zones == null ? 'Set up' : 'Max ${zones.maxHr}',
                 onTap: () => context.push('/zones'),
               ),
               _Row(
-                icon: Icons.pause_circle_rounded,
-                color: AppColors.warning,
+                icon: Icons.pause_circle_outline,
                 title: 'Auto-pause',
-                subtitle: autoPause
-                    ? 'Clock stops after 30 s standing still'
-                    : 'Off — clock keeps running through short stops',
                 trailing: Switch(
                   value: autoPause,
                   onChanged: repo.setAutoPause,
@@ -72,18 +63,16 @@ class SettingsScreen extends ConsumerWidget {
             title: 'Voice',
             children: [
               _Row(
-                icon: Icons.headphones_rounded,
+                icon: Icons.headphones_outlined,
                 title: 'Voice cues',
-                subtitle: 'Splits, coaching and alerts in your earbuds',
                 trailing: Switch(
                   value: voiceOn,
                   onChanged: repo.setVoiceEnabled,
                 ),
               ),
               _Row(
-                icon: Icons.play_circle_rounded,
+                icon: Icons.play_circle_outline,
                 title: 'Test voice',
-                subtitle: 'Hear a sample announcement',
                 onTap: () {
                   final s = Spoken.splitUtterance(
                     km: 2,
@@ -99,38 +88,39 @@ class SettingsScreen extends ConsumerWidget {
             title: 'GhostLap',
             children: [
               _Row(
-                icon: Icons.blur_on_rounded,
+                icon: Icons.blur_on,
                 title: 'Race your ghost',
-                subtitle: 'On routes you\'ve run before',
                 trailing: Switch(
                   value: ghost.enabled,
                   onChanged: repo.setGhostEnabled,
                 ),
               ),
               if (ghost.enabled) ...[
-                _Choice<bool>(
-                  label: 'Ghost to race',
+                _MenuRow<bool>(
+                  icon: Icons.emoji_events_outlined,
+                  title: 'Ghost',
                   value: ghost.raceBest,
-                  options: const {true: 'Your best', false: 'Your last run'},
+                  options: const {true: 'Best run', false: 'Last run'},
                   onChanged: repo.setGhostRaceBest,
                 ),
-                _Choice<int>(
-                  label: 'Update every',
+                _MenuRow<int>(
+                  icon: Icons.straighten_outlined,
+                  title: 'Updates every',
                   value: ghost.intervalM,
                   options: const {250: '250 m', 500: '500 m', 1000: '1 km'},
                   onChanged: repo.setGhostInterval,
                 ),
                 _Row(
-                  icon: Icons.timer_rounded,
-                  title: 'Say time ahead or behind',
+                  icon: Icons.timer_outlined,
+                  title: 'Time gap',
                   trailing: Switch(
                     value: ghost.sayGap,
                     onChanged: repo.setGhostSayGap,
                   ),
                 ),
                 _Row(
-                  icon: Icons.favorite_border_rounded,
-                  title: 'Compare heart rate',
+                  icon: Icons.favorite_border,
+                  title: 'Heart-rate gap',
                   trailing: Switch(
                     value: ghost.sayHr,
                     onChanged: repo.setGhostSayHr,
@@ -140,76 +130,59 @@ class SettingsScreen extends ConsumerWidget {
             ],
           ),
           _Section(
-            title: 'Appearance',
+            title: 'General',
             children: [
-              Padding(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: SegmentedButton<ThemeMode>(
-                  segments: const [
-                    ButtonSegment(
-                      value: ThemeMode.system,
-                      label: Text('System'),
-                    ),
-                    ButtonSegment(value: ThemeMode.light, label: Text('Light')),
-                    ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
-                  ],
-                  selected: {mode},
-                  onSelectionChanged: (s) => repo.setThemeMode(s.first),
-                ),
-              ),
-            ],
-          ),
-          _Section(
-            title: 'Your data',
-            children: [
-              const _Row(
-                icon: Icons.lock_rounded,
-                title: 'Stored only on this phone',
-                subtitle: 'No account, no cloud, no analytics.',
+              _MenuRow<ThemeMode>(
+                icon: Icons.contrast,
+                title: 'Appearance',
+                value: mode,
+                options: const {
+                  ThemeMode.system: 'System',
+                  ThemeMode.light: 'Light',
+                  ThemeMode.dark: 'Dark',
+                },
+                onChanged: repo.setThemeMode,
               ),
               _Row(
-                icon: Icons.ios_share_rounded,
-                title: 'Export all data',
-                subtitle: 'Runs and recovery tests as CSV',
-                onTap: () => ref.read(exportServiceProvider).shareAllCsv(),
-              ),
-              _Row(
-                icon: Icons.battery_charging_full_rounded,
-                title: 'Battery settings',
-                subtitle:
-                    'If recording stops when locked, set battery to '
-                    '"Unrestricted"',
+                icon: Icons.battery_std_outlined,
+                title: 'Battery optimisation',
                 onTap: () => ref.read(locationSourceProvider).openAppSettings(),
               ),
               _Row(
-                icon: Icons.delete_forever_rounded,
-                color: theme.colorScheme.error,
-                title: 'Delete all data',
-                titleColor: theme.colorScheme.error,
-                subtitle: 'Runs, routes, recovery tests and settings',
-                onTap: () => _confirmDeleteAll(context, ref),
+                icon: Icons.ios_share_outlined,
+                title: 'Export data',
+                onTap: () => ref.read(exportServiceProvider).shareAllCsv(),
               ),
-            ],
-          ),
-          _Section(
-            title: 'About',
-            children: [
               _Row(
-                icon: Icons.description_rounded,
-                title: 'Open-source licences',
+                icon: Icons.description_outlined,
+                title: 'Licences',
                 onTap: () => showLicensePage(
                   context: context,
                   applicationName: 'Zone Coach',
                 ),
               ),
-              const _Row(
-                icon: Icons.info_rounded,
-                title: 'Not affiliated with Google or Fitbit',
-                subtitle:
-                    'Fitbit is a trademark of Google LLC. Zone Coach uses '
-                    'Fitbit Air\'s standard Bluetooth heart-rate sharing.',
+            ],
+          ),
+          _Section(
+            title: '',
+            children: [
+              _Row(
+                icon: Icons.delete_outline,
+                title: 'Delete all data',
+                destructive: true,
+                onTap: () => _confirmDeleteAll(context, ref),
               ),
             ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            'Zone Coach · Your data stays on this phone.\n'
+            'Not affiliated with Google or Fitbit.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              height: 1.6,
+            ),
           ),
         ],
       ),
@@ -222,8 +195,8 @@ class SettingsScreen extends ConsumerWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('Delete all data?'),
         content: const Text(
-          'This permanently deletes every run, route, recovery test and '
-          'setting on this phone. It cannot be undone.',
+          'Every run, route, recovery test and setting on this phone will be '
+          'permanently deleted.',
         ),
         actions: [
           TextButton(
@@ -246,7 +219,6 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
-/// A titled group of settings in one card.
 class _Section extends StatelessWidget {
   const _Section({required this.title, required this.children});
   final String title;
@@ -260,18 +232,19 @@ class _Section extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(
-              left: AppSpacing.xs,
-              bottom: AppSpacing.sm,
-            ),
-            child: Text(
-              title.toUpperCase(),
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.primary,
+          if (title.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(
+                left: AppSpacing.md,
+                bottom: AppSpacing.sm,
+              ),
+              child: Text(
+                title.toUpperCase(),
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
-          ),
           Card(
             clipBehavior: Clip.antiAlias,
             child: Column(
@@ -280,8 +253,8 @@ class _Section extends StatelessWidget {
                   if (i > 0)
                     Divider(
                       height: 1,
-                      indent: 72,
-                      color: theme.colorScheme.outline.withValues(alpha: 0.6),
+                      indent: 56,
+                      color: theme.colorScheme.outline.withValues(alpha: 0.5),
                     ),
                   children[i],
                 ],
@@ -294,85 +267,81 @@ class _Section extends StatelessWidget {
   }
 }
 
-/// One setting: tinted icon, title, optional subtitle and trailing control.
+/// One compact line: icon, title, then a value / control / chevron.
 class _Row extends StatelessWidget {
   const _Row({
     required this.icon,
     required this.title,
-    this.subtitle,
+    this.value,
     this.trailing,
     this.onTap,
-    this.color,
-    this.titleColor,
+    this.destructive = false,
   });
 
   final IconData icon;
   final String title;
-  final String? subtitle;
+  final String? value;
   final Widget? trailing;
   final VoidCallback? onTap;
-  final Color? color;
-  final Color? titleColor;
+  final bool destructive;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final color = destructive
+        ? theme.colorScheme.error
+        : theme.colorScheme.onSurface;
+    final style = theme.textTheme.bodyLarge!.copyWith(fontSize: 16);
     return InkWell(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm + 4,
-        ),
-        child: Row(
-          children: [
-            IconTile(icon: icon, color: color),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: titleColor,
-                    ),
-                  ),
-                  if (subtitle != null)
-                    Text(
-                      subtitle!,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                ],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          padding: const EdgeInsets.only(left: AppSpacing.md, right: 12),
+          child: Row(
+            children: [
+              Icon(icon, size: 22, color: destructive ? color : muted),
+              const SizedBox(width: AppSpacing.md),
+              Text(title, style: style.copyWith(color: color)),
+              const SizedBox(width: AppSpacing.md),
+              // Values line up on the right, shortening with … if needed.
+              Expanded(
+                child: Text(
+                  value ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: style.copyWith(color: muted),
+                ),
               ),
-            ),
-            if (trailing != null)
-              trailing!
-            else if (onTap != null)
-              Icon(
-                Icons.chevron_right_rounded,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-          ],
+              if (trailing != null)
+                trailing!
+              else if (onTap != null && !destructive)
+                Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: Icon(Icons.chevron_right_rounded, color: muted),
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// A labelled segmented choice, with the selector on its own line so it
-/// never squeezes the label.
-class _Choice<T> extends StatelessWidget {
-  const _Choice({
-    required this.label,
+/// A row whose value is chosen from a small menu.
+class _MenuRow<T> extends StatelessWidget {
+  const _MenuRow({
+    required this.icon,
+    required this.title,
     required this.value,
     required this.options,
     required this.onChanged,
   });
 
-  final String label;
+  final IconData icon;
+  final String title;
   final T value;
   final Map<T, String> options;
   final ValueChanged<T> onChanged;
@@ -380,31 +349,37 @@ class _Choice<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        72,
-        AppSpacing.sm + 4,
-        AppSpacing.md,
-        AppSpacing.sm + 4,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: theme.textTheme.titleMedium),
-          const SizedBox(height: AppSpacing.sm),
-          SizedBox(
-            width: double.infinity,
-            child: SegmentedButton<T>(
-              showSelectedIcon: false,
-              segments: [
-                for (final e in options.entries)
-                  ButtonSegment(value: e.key, label: Text(e.value)),
+    return PopupMenuButton<T>(
+      initialValue: value,
+      onSelected: onChanged,
+      position: PopupMenuPosition.under,
+      offset: const Offset(1000, 0), // aligns the menu to the right edge
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      itemBuilder: (_) => [
+        for (final e in options.entries)
+          PopupMenuItem(
+            value: e.key,
+            child: Row(
+              children: [
+                Expanded(child: Text(e.value)),
+                if (e.key == value)
+                  Icon(Icons.check_rounded, color: theme.colorScheme.primary),
               ],
-              selected: {value},
-              onSelectionChanged: (s) => onChanged(s.first),
             ),
           ),
-        ],
+      ],
+      child: IgnorePointer(
+        child: _Row(
+          icon: icon,
+          title: title,
+          value: options[value],
+          trailing: Icon(
+            Icons.unfold_more_rounded,
+            size: 20,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          onTap: () {},
+        ),
       ),
     );
   }

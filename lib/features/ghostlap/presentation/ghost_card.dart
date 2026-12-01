@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/design_system/tokens.dart';
 import '../../run_session/application/run_session_controller.dart';
 
-/// Live race status: "12 s ahead of Tue 24 Nov".
+/// Live race status. One line: the gap, big; who you're racing, small.
 class GhostCard extends StatelessWidget {
   const GhostCard({required this.ghost, super.key});
   final GhostLive ghost;
@@ -11,6 +11,7 @@ class GhostCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
     final gap = ghost.gapSeconds;
     final ahead = gap != null && gap > 1;
     final behind = gap != null && gap < -1;
@@ -18,40 +19,54 @@ class GhostCard extends StatelessWidget {
         ? theme.colorScheme.primary
         : behind
         ? AppColors.danger
-        : theme.colorScheme.onSurfaceVariant;
-    final text = gap == null
-        ? 'Racing your ${ghost.label} ghost'
+        : theme.colorScheme.onSurface;
+    final big = gap == null
+        ? '—'
         : ahead
-        ? '${gap}s ahead of your ${ghost.label} ghost'
+        ? '+${gap}s'
         : behind
-        ? '${-gap}s behind your ${ghost.label} ghost'
-        : 'Level with your ${ghost.label} ghost';
-    final metres = ghost.gapMetres;
+        ? '−${-gap}s'
+        : 'Level';
+    final label = gap == null
+        ? 'Ghost · ${ghost.label}'
+        : '${ahead
+              ? 'ahead of'
+              : behind
+              ? 'behind'
+              : 'with'} ${ghost.label}';
     return Semantics(
       liveRegion: true,
-      label: text,
+      label: '$big $label',
       excludeSemantics: true,
       child: Container(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm,
+          vertical: AppSpacing.sm + 2,
         ),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.14),
+          color: theme.colorScheme.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(AppRadii.chip),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.blur_on_rounded, color: color),
+            Icon(Icons.blur_on_rounded, size: 20, color: muted),
+            const SizedBox(width: AppSpacing.sm),
+            Text(
+              big,
+              style: theme.textTheme.titleLarge?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
             const SizedBox(width: AppSpacing.sm),
             Flexible(
               child: Text(
-                text +
-                    (metres == null || metres.abs() < 5
-                        ? ''
-                        : ' · ${metres.abs()} m'),
-                style: theme.textTheme.titleMedium?.copyWith(color: color),
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyMedium?.copyWith(color: muted),
               ),
             ),
           ],

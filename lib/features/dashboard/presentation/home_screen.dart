@@ -62,7 +62,7 @@ class HomeScreen extends ConsumerWidget {
                     backgroundColor: theme.colorScheme.surfaceContainerHigh,
                   ),
                   tooltip: 'Settings',
-                  icon: const Icon(Icons.settings_outlined),
+                  icon: const Icon(Icons.settings_rounded),
                   onPressed: () => context.push('/settings'),
                 ),
               ],
@@ -170,14 +170,20 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-/// The one loud element on Home: a volt card that says "go run".
-class _StartRunCard extends StatelessWidget {
+/// The one loud element on Home: start a run, showing what's set up.
+class _StartRunCard extends ConsumerWidget {
   const _StartRunCard({required this.onTap});
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final sensor = ref.watch(savedSensorProvider).value;
+    final zone = ref.watch(zoneSettingsProvider).value;
+    final details = [
+      if (zone != null && zone.coachOn) 'Zone ${zone.targetZone}',
+      sensor?.name ?? 'No sensor',
+    ].join(' · ');
     return Material(
       color: AppColors.volt,
       borderRadius: BorderRadius.circular(AppRadii.card),
@@ -185,7 +191,10 @@ class _StartRunCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadii.card),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.md + 4,
+          ),
           child: Row(
             children: [
               Expanded(
@@ -193,30 +202,33 @@ class _StartRunCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Ready to run?',
-                      style: theme.textTheme.headlineMedium?.copyWith(
+                      'Start a run',
+                      style: theme.textTheme.titleLarge?.copyWith(
                         color: AppColors.onVolt,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.xs),
+                    const SizedBox(height: 2),
                     Text(
-                      'Live heart rate and voice cues in your earbuds.',
+                      details,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppColors.onVolt.withValues(alpha: 0.75),
+                        color: AppColors.onVolt.withValues(alpha: 0.7),
                       ),
                     ),
                   ],
                 ),
               ),
               Container(
-                width: 56,
-                height: 56,
+                width: 48,
+                height: 48,
                 decoration: const BoxDecoration(
                   color: AppColors.onVolt,
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
-                  Icons.arrow_forward_rounded,
+                  Icons.play_arrow_rounded,
                   color: AppColors.volt,
                 ),
               ),

@@ -27,7 +27,7 @@ class HistoryScreen extends ConsumerWidget {
         data: (list) {
           if (list.isEmpty) {
             return const EmptyState(
-              icon: Icons.history,
+              icon: Icons.history_rounded,
               title: 'No runs yet',
               message:
                   'Every run you record is saved here, on this phone '

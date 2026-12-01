@@ -38,7 +38,7 @@ class RunSummaryView extends ConsumerWidget {
       error: (e, _) => ErrorState(message: '$e'),
       data: (d) => d == null
           ? const EmptyState(
-              icon: Icons.search_off,
+              icon: Icons.search_off_rounded,
               title: 'Run not found',
               message: 'It may have been deleted.',
             )
@@ -195,27 +195,42 @@ class _Body extends StatelessWidget {
           ),
         ],
         const SizedBox(height: AppSpacing.md),
-        SectionCard(
-          title: 'Sensor quality',
-          child: DefaultTextStyle.merge(
-            style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'GPS: ${details.gpsPointCount} points, '
-                  '${details.gpsRejectedCount} rejected as inaccurate.',
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  q.sampleCount == 0
-                      ? 'Heart rate: no readings received.'
-                      : 'Heart rate: ${q.sampleCount} readings, typically every '
-                            '${_secs(q.medianInterval)}; longest gap '
-                            '${_secs(q.longestGap)}; ${q.gapsOver10s} gaps over 10 s.',
-                ),
-              ],
+        // Technical detail stays available but out of the way.
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: ExpansionTile(
+            shape: const Border(),
+            collapsedShape: const Border(),
+            leading: Icon(Icons.sensors_rounded, color: muted),
+            title: Text('Sensor details', style: theme.textTheme.bodyLarge),
+            childrenPadding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              0,
+              AppSpacing.md,
+              AppSpacing.md,
             ),
+            expandedCrossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DefaultTextStyle.merge(
+                style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'GPS: ${details.gpsPointCount} points, '
+                      '${details.gpsRejectedCount} filtered out',
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      q.sampleCount == 0
+                          ? 'Heart rate: no readings'
+                          : 'Heart rate: every ${_secs(q.medianInterval)} · '
+                                'longest gap ${_secs(q.longestGap)}',
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: AppSpacing.xl),

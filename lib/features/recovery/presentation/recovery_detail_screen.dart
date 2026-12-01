@@ -60,7 +60,7 @@ class RecoveryDetailScreen extends ConsumerWidget {
         error: (e, _) => ErrorState(message: '$e'),
         data: (d) => d == null
             ? const EmptyState(
-                icon: Icons.search_off,
+                icon: Icons.search_off_rounded,
                 title: 'Not found',
                 message: 'This test may have been deleted.',
               )
@@ -109,7 +109,7 @@ class _Body extends ConsumerWidget {
         if (s.status == RecoveryStatus.incomplete) ...[
           const SizedBox(height: AppSpacing.sm),
           const StatusBadge(
-            label: 'INCOMPLETE — NOT USED IN TRENDS',
+            label: 'INCOMPLETE · NOT IN TRENDS',
             color: AppColors.warning,
           ),
         ],

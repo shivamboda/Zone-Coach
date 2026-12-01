@@ -77,12 +77,6 @@ class PreRunView extends ConsumerWidget {
             ),
           ),
         ],
-        const SizedBox(height: AppSpacing.lg),
-        Text(
-          'Keeps recording with your screen locked.',
-          style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-          textAlign: TextAlign.center,
-        ),
       ],
     );
   }
@@ -288,8 +282,8 @@ class _GhostTile extends ConsumerWidget {
     final subtitle = !enabled
         ? 'Off'
         : picked != null
-        ? 'Racing a run you picked'
-        : 'Races you automatically on known routes';
+        ? 'Racing the run you picked'
+        : 'Automatic on known routes';
     return Card(
       child: Padding(
         padding: const EdgeInsets.symmetric(

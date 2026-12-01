@@ -62,7 +62,7 @@ void main() {
 
     await tester.tap(find.text('GhostLap'));
     await tester.pumpAndSettle();
-    expect(find.text('Race your past self'), findsOneWidget);
+    expect(find.text('No routes yet'), findsOneWidget);
 
     await tester.tap(find.text('Run').last);
     await tester.pumpAndSettle();
@@ -71,7 +71,7 @@ void main() {
 
     await tester.tap(find.text('Recovery'));
     await tester.pumpAndSettle();
-    expect(find.text('How fast do you recover?'), findsOneWidget);
+    expect(find.text('No recovery tests yet'), findsOneWidget);
 
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
@@ -102,8 +102,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
     }
     expect(find.text('Hold to finish'), findsOneWidget);
-    expect(find.text('GPS: SEARCHING'), findsOneWidget);
-    expect(find.text('NO HR SENSOR'), findsOneWidget);
+    expect(find.text('Searching for GPS'), findsOneWidget);
+    expect(find.text('No sensor'), findsOneWidget);
 
     // A tap must NOT finish the run (pocket protection)...
     await tester.tap(find.text('Hold to finish'));
@@ -135,10 +135,10 @@ void main() {
       status: RunStatus.recording,
     );
     await pumpApp(tester);
-    expect(find.text('Unfinished run'), findsOneWidget);
+    expect(find.text('UNFINISHED RUN'), findsOneWidget);
     await tester.tap(find.text('Save run'));
     await tester.pumpAndSettle();
-    expect(find.text('Unfinished run'), findsNothing);
+    expect(find.text('UNFINISHED RUN'), findsNothing);
     expect((await db.select(db.runs).getSingle()).status, RunStatus.completed);
   });
 
@@ -164,11 +164,13 @@ void main() {
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('Dark'),
+      find.text('Appearance'),
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.tap(find.text('Dark'));
+    await tester.tap(find.text('Appearance'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dark').last);
     await tester.pumpAndSettle();
 
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));

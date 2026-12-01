@@ -108,7 +108,9 @@ class _SensorPickerState extends ConsumerState<SensorPickerScreen> {
             for (final f in visible)
               ListTile(
                 leading: Icon(
-                  f.advertisesHeartRate ? Icons.favorite : Icons.bluetooth,
+                  f.advertisesHeartRate
+                      ? Icons.favorite_rounded
+                      : Icons.bluetooth_rounded,
                 ),
                 title: Text(f.name),
                 subtitle: Text(
@@ -118,7 +120,10 @@ class _SensorPickerState extends ConsumerState<SensorPickerScreen> {
                   ].join(' · '),
                 ),
                 trailing: current?.id == f.id
-                    ? Icon(Icons.check, color: theme.colorScheme.primary)
+                    ? Icon(
+                        Icons.check_rounded,
+                        color: theme.colorScheme.primary,
+                      )
                     : null,
                 onTap: () => _choose(SavedSensor(id: f.id, name: f.name)),
               ),
@@ -136,14 +141,14 @@ class _SensorPickerState extends ConsumerState<SensorPickerScreen> {
           const Divider(height: AppSpacing.xl),
           if (current != null)
             ListTile(
-              leading: const Icon(Icons.close),
+              leading: const Icon(Icons.close_rounded),
               title: const Text('Run without a sensor'),
               onTap: () => _choose(null),
             ),
           if (kDebugMode)
             ListTile(
               leading: const Icon(
-                Icons.science_outlined,
+                Icons.science_rounded,
                 color: AppColors.warning,
               ),
               title: const Text('Simulated sensor (developer only)'),
@@ -181,7 +186,7 @@ class _NotReady extends StatelessWidget {
       _ => ('Bluetooth not supported', 'This device cannot use Bluetooth LE.'),
     };
     return EmptyState(
-      icon: Icons.bluetooth_disabled,
+      icon: Icons.bluetooth_disabled_rounded,
       title: title,
       message: message,
       action: OutlinedButton(

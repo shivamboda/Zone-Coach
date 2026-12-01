@@ -76,7 +76,13 @@ class SectionCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (title != null) ...[
-              Text(title!, style: theme.textTheme.titleMedium),
+              // Card headings share one style app-wide: small caps label.
+              Text(
+                title!.toUpperCase(),
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
               const SizedBox(height: AppSpacing.md),
             ],
             child,
@@ -145,7 +151,7 @@ class ErrorState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => EmptyState(
-    icon: Icons.error_outline,
+    icon: Icons.error_outline_rounded,
     title: 'Something went wrong',
     message: message,
   );
