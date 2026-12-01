@@ -1,4 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
+
+import 'package:archive/archive.dart';
 
 import 'package:drift/drift.dart';
 import 'package:path/path.dart' as p;
@@ -9,12 +12,12 @@ import '../../../core/database/app_database.dart';
 
 /// Lets users take their data with them (see PRIVACY.md).
 ///
-/// * GPX per run (route + heart rate) — opens in Strava, Garmin Connect,
-///   and most other fitness tools.
-/// * CSV of all runs and all recovery tests.
+/// One zip, written to the app's private temp folder and handed to the
+/// system share sheet (the user decides where it goes):
 ///
-/// Files are written to the app's private temp folder and handed to the
-/// system share sheet; the user decides where they go.
+/// * runs.csv and recovery.csv: every completed run and recovery test.
+/// * gpx/: one GPX per run (route + heart rate), which opens in Strava,
+///   Garmin Connect and most other fitness tools.
 class ExportService {
   ExportService(this._db);
 
@@ -102,20 +105,8 @@ class ExportService {
     for (final r in rows) r.map(_csvCell).join(','),
   ].join('\n');
 
-  Future<void> shareRunGpx(String runId) async {
-    final run = await (_db.select(
-      _db.runs,
-    )..where((r) => r.id.equals(runId))).getSingle();
-    final name =
-        'zone_coach_run_${run.startedAt.toIso8601String().substring(0, 16).replaceAll(':', '-')}.gpx';
-    final file = await _write(name, await gpx(runId));
-    await SharePlus.instance.share(
-      ShareParams(files: [XFile(file.path, mimeType: 'application/gpx+xml')]),
-    );
-  }
-
-  /// All runs and recovery tests as two CSV files.
-  Future<void> shareAllCsv() async {
+  /// Everything, as one zip.
+  Future<void> shareAll() async {
     final runs = await (_db.select(
       _db.runs,
     )..where((r) => r.status.equalsValue(RunStatus.completed))).get();
@@ -157,21 +148,26 @@ class ExportService {
           ],
       ],
     );
-    final f1 = await _write('zone_coach_runs.csv', runsCsv);
-    final f2 = await _write('zone_coach_recovery.csv', recCsv);
+    final zip = Archive()
+      ..add(_entry('runs.csv', runsCsv))
+      ..add(_entry('recovery.csv', recCsv));
+    for (final r in runs) {
+      final stamp = r.startedAt
+          .toIso8601String()
+          .substring(0, 16)
+          .replaceAll(':', '-');
+      zip.add(_entry('gpx/run_$stamp.gpx', await gpx(r.id)));
+    }
+    final dir = await getTemporaryDirectory();
+    final file = File(p.join(dir.path, 'zone_coach_export.zip'));
+    await file.writeAsBytes(ZipEncoder().encode(zip));
     await SharePlus.instance.share(
-      ShareParams(
-        files: [
-          XFile(f1.path, mimeType: 'text/csv'),
-          XFile(f2.path, mimeType: 'text/csv'),
-        ],
-      ),
+      ShareParams(files: [XFile(file.path, mimeType: 'application/zip')]),
     );
   }
 
-  Future<File> _write(String name, String content) async {
-    final dir = await getTemporaryDirectory();
-    final f = File(p.join(dir.path, name));
-    return f.writeAsString(content);
+  static ArchiveFile _entry(String name, String content) {
+    final bytes = utf8.encode(content);
+    return ArchiveFile(name, bytes.length, bytes);
   }
 }

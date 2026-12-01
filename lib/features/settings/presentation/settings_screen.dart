@@ -144,14 +144,9 @@ class SettingsScreen extends ConsumerWidget {
                 onChanged: repo.setThemeMode,
               ),
               _Row(
-                icon: Icons.battery_std_outlined,
-                title: 'Battery optimisation',
-                onTap: () => ref.read(locationSourceProvider).openAppSettings(),
-              ),
-              _Row(
                 icon: Icons.ios_share_outlined,
                 title: 'Export data',
-                onTap: () => ref.read(exportServiceProvider).shareAllCsv(),
+                onTap: () => ref.read(exportServiceProvider).shareAll(),
               ),
               _Row(
                 icon: Icons.description_outlined,

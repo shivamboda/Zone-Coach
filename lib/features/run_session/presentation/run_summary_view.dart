@@ -49,8 +49,6 @@ class RunSummaryView extends ConsumerWidget {
               zones: ref.watch(zoneSettingsProvider).value?.zones,
               onDone: onDone,
               onDelete: () => _delete(context, ref),
-              onExport: () =>
-                  ref.read(exportServiceProvider).shareRunGpx(runId),
             ),
     );
   }
@@ -87,7 +85,6 @@ class _Body extends StatelessWidget {
     required this.details,
     required this.onDone,
     required this.onDelete,
-    required this.onExport,
     this.zones,
     this.justFinished = false,
     this.shape,
@@ -95,8 +92,6 @@ class _Body extends StatelessWidget {
 
   final bool justFinished;
   final List<LatLon>? shape;
-
-  final VoidCallback onExport;
 
   final RunDetails details;
   final HrZones? zones;
@@ -238,12 +233,6 @@ class _Body extends StatelessWidget {
           FilledButton(onPressed: onDone, child: const Text('Done')),
           const SizedBox(height: AppSpacing.sm),
         ],
-        OutlinedButton.icon(
-          onPressed: onExport,
-          icon: const Icon(Icons.ios_share_rounded),
-          label: const Text('Export GPX'),
-        ),
-        const SizedBox(height: AppSpacing.sm),
         TextButton(
           onPressed: onDelete,
           style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),

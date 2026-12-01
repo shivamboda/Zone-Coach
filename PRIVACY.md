@@ -25,7 +25,7 @@ The app never asks for "Allow all the time" location.
 
 ## Your control
 - **Delete:** Settings → *Delete all data* permanently erases everything.
-- **Export:** each run can be exported as GPX (route + heart rate) from its summary, and Settings → *Export all data* shares all runs and recovery tests as CSV. You choose where the files go via your phone's share menu.
+- **Export:** Settings → *Export data* shares one zip with all runs and recovery tests as CSV, plus a GPX file (route + heart rate) for each run. You choose where it goes via your phone's share menu.
 
 ## Future optional sync
 A later version may offer an **optional, off-by-default** account for syncing between devices. If that ships, this document will be updated first, and the app will keep working fully without an account.
