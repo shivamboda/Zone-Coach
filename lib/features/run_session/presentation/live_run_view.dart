@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/database/tables.dart';
+import '../../../core/design_system/components.dart';
 import '../../../core/design_system/fun_components.dart';
 import '../../../core/design_system/tokens.dart';
 import '../../../core/utils/formatters.dart';
@@ -24,7 +26,6 @@ class LiveRunView extends StatelessWidget {
       valueListenable: controller.state,
       builder: (context, s, _) {
         final theme = Theme.of(context);
-        final muted = theme.colorScheme.onSurfaceVariant;
         final paused = s.phase == RunPhase.paused;
         // Glow follows the heart-rate zone colour when known — the whole
         // screen tells you your effort at a glance.
@@ -52,56 +53,62 @@ class LiveRunView extends StatelessWidget {
                 children: [
                   _StatusRow(state: s),
                   if (s.ghost != null) ...[
-                    const SizedBox(height: AppSpacing.sm),
+                    const SizedBox(height: AppSpacing.md),
                     GhostCard(ghost: s.ghost!),
                   ],
                   const Spacer(),
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 250),
-                    child: Text(
-                      paused
-                          ? 'PAUSED'
-                          : s.autoPaused
-                          ? 'AUTO-PAUSED'
-                          : 'MOVING TIME',
-                      key: ValueKey('$paused${s.autoPaused}'),
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: paused || s.autoPaused
-                            ? AppColors.warning
-                            : muted,
-                      ),
+                  if (paused || s.autoPaused) ...[
+                    StatusBadge(
+                      label: paused ? 'PAUSED' : 'AUTO-PAUSED',
+                      color: AppColors.warning,
                     ),
-                  ),
-                  Semantics(
-                    label:
-                        'Moving time ${Fmt.duration(s.movingTime.inMilliseconds)}',
-                    excludeSemantics: true,
-                    child: FittedBox(
-                      child: Text(
-                        Fmt.duration(s.movingTime.inMilliseconds),
-                        style: theme.textTheme.displayLarge?.copyWith(
-                          fontSize: 96,
-                        ),
-                      ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+                  // Hero: heart rate when there is a sensor (this is a zone
+                  // coach), otherwise moving time.
+                  if (s.recovery != null)
+                    RecoveryLivePanel(
+                      recovery: s.recovery!,
+                      onCancel: controller.cancelRecovery,
+                    )
+                  else if (s.hasSensor)
+                    _HeartRate(state: s)
+                  else
+                    _Hero(
+                      value: Fmt.duration(s.movingTime.inMilliseconds),
+                      caption: 'moving time',
                     ),
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
+                  if (s.hasSensor &&
+                      s.recovery == null &&
+                      (s.targetZone != null || s.currentZone != null)) ...[
+                    const SizedBox(height: AppSpacing.xl),
+                    ZoneBar(
+                      currentZone: s.currentZone,
+                      targetZone: s.targetZone,
+                      status: s.zoneStatus,
+                      zones: s.zones,
+                      bpm: s.hrStale ? null : s.hrBpm,
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.xl * 1.5),
                   Row(
                     children: [
+                      if (s.hasSensor)
+                        Expanded(
+                          child: _Stat(
+                            label: 'Time',
+                            value: Fmt.duration(s.movingTime.inMilliseconds),
+                          ),
+                        ),
                       Expanded(
-                        child: _BigStat(
+                        child: _Stat(
                           label: 'Distance',
                           value: Fmt.km(s.distanceM),
                           unit: 'km',
                         ),
                       ),
-                      Container(
-                        width: 1,
-                        height: 56,
-                        color: theme.colorScheme.outline,
-                      ),
                       Expanded(
-                        child: _BigStat(
+                        child: _Stat(
                           label: 'Pace',
                           value: Fmt.pace(s.currentPace),
                           unit: '/km',
@@ -109,27 +116,10 @@ class LiveRunView extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: AppSpacing.xl),
-                  if (s.recovery != null)
-                    RecoveryLivePanel(
-                      recovery: s.recovery!,
-                      onCancel: controller.cancelRecovery,
-                    )
-                  else
-                    _HeartRate(state: s),
-                  if (s.hasSensor &&
-                      (s.targetZone != null || s.currentZone != null)) ...[
-                    const SizedBox(height: AppSpacing.lg),
-                    ZoneBar(
-                      currentZone: s.currentZone,
-                      targetZone: s.targetZone,
-                      status: s.zoneStatus,
-                      zones: s.zones,
-                    ),
-                  ],
                   const Spacer(),
                   if (s.hasSensor && s.recovery == null && !paused)
                     RecoveryTestButton(controller: controller),
+                  const SizedBox(height: AppSpacing.sm),
                   _Controls(controller: controller, paused: paused),
                 ],
               ),
@@ -141,8 +131,53 @@ class LiveRunView extends StatelessWidget {
   }
 }
 
-class _BigStat extends StatelessWidget {
-  const _BigStat({required this.label, required this.value, this.unit});
+/// The one big number in the middle of the screen.
+class _Hero extends StatelessWidget {
+  const _Hero({required this.value, required this.caption, this.leading});
+  final String value;
+  final String caption;
+  final Widget? leading;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      label: '$value $caption',
+      excludeSemantics: true,
+      child: Column(
+        children: [
+          FittedBox(
+            child: Text(
+              value,
+              style: theme.textTheme.displayLarge?.copyWith(
+                fontSize: 120,
+                height: 1,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (leading != null) ...[leading!, const SizedBox(width: 6)],
+              Text(
+                caption,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Secondary stat: small caps label over a medium number.
+class _Stat extends StatelessWidget {
+  const _Stat({required this.label, required this.value, this.unit});
   final String label;
   final String value;
   final String? unit;
@@ -150,6 +185,7 @@ class _BigStat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
     return Semantics(
       label: '$label $value ${unit ?? ''}',
       excludeSemantics: true,
@@ -157,22 +193,24 @@ class _BigStat extends StatelessWidget {
         children: [
           Text(
             label.toUpperCase(),
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            style: theme.textTheme.labelMedium?.copyWith(color: muted),
           ),
           const SizedBox(height: AppSpacing.xs),
           FittedBox(
             child: Text.rich(
               TextSpan(
                 children: [
-                  TextSpan(text: value, style: theme.textTheme.displayMedium),
+                  TextSpan(
+                    text: value,
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
                   if (unit != null)
                     TextSpan(
                       text: ' $unit',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                      style: theme.textTheme.bodyMedium?.copyWith(color: muted),
                     ),
                 ],
               ),
@@ -219,7 +257,7 @@ class _StatusRow extends StatelessWidget {
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 6),
-        Text(label, style: theme.textTheme.bodyMedium?.copyWith(color: muted)),
+        Text(label, style: theme.textTheme.bodySmall?.copyWith(color: muted)),
       ],
     );
     return Wrap(
@@ -238,29 +276,20 @@ class _HeartRate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    if (!state.hasSensor) return const SizedBox(height: 96);
     final live = !state.hrStale && state.hrBpm != null;
+    // Only speak up when the number is not plain live sensor data.
+    final trusted = live && state.hrSource == HrSourceKind.ble;
     return Column(
       children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            PulsingHeart(bpm: live ? state.hrBpm : null, size: 36),
-            const SizedBox(width: AppSpacing.sm),
-            Text(
-              live ? '${state.hrBpm}' : '--',
-              style: theme.textTheme.displayMedium,
-            ),
-            Text(
-              ' bpm',
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
+        _Hero(
+          value: live ? '${state.hrBpm}' : '--',
+          caption: 'bpm',
+          leading: PulsingHeart(bpm: live ? state.hrBpm : null, size: 18),
         ),
-        const SizedBox(height: AppSpacing.sm),
-        HrSourceBadge(source: state.hrSource, stale: state.hrStale),
+        if (!trusted) ...[
+          const SizedBox(height: AppSpacing.sm),
+          HrSourceBadge(source: state.hrSource, stale: state.hrStale),
+        ],
         if (state.sensor.message != null &&
             state.sensor.status != SensorStatus.connected) ...[
           const SizedBox(height: AppSpacing.sm),

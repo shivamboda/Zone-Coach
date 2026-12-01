@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/design_system/components.dart';
 import '../../../core/design_system/tokens.dart';
 import '../domain/hr_zones.dart';
 import '../domain/zone_coach.dart';
 
-/// Five zone blocks, readable at a glance mid-run:
-/// * the **current** zone is wider, taller and fully coloured;
-/// * the **target** zone has a white outline and a small "TARGET" tag;
-/// * each block shows its bpm range (when zones are set up).
+/// One slim, glanceable zone strip:
+/// * a line of text: the current zone (in its colour) and the target range;
+/// * five thin segments, the target one outlined;
+/// * a marker at your heart rate, so you can see how far off target you are.
 class ZoneBar extends StatelessWidget {
   const ZoneBar({
     required this.currentZone,
     required this.targetZone,
     required this.status,
     this.zones,
+    this.bpm,
     super.key,
   });
 
@@ -24,127 +24,136 @@ class ZoneBar extends StatelessWidget {
   final ZoneStatus status;
   final HrZones? zones;
 
+  /// Current heart rate, for the marker. Null hides it.
+  final int? bpm;
+
+  static const _barHeight = 8.0;
+  static const _gap = 4.0;
+  static const _marker = 16.0;
+
+  /// Marker position as a fraction of the whole bar (segments are equal
+  /// width, so the position is interpolated inside the current zone).
+  double? _position() {
+    final z = zones;
+    final b = bpm;
+    if (z == null || b == null) return null;
+    if (b < z.lower(1)) return 0;
+    if (b >= z.maxHr) return 1;
+    final zone = z.zoneOf(b);
+    final lo = z.lower(zone);
+    final hi = z.upper(zone) + 1;
+    final within = ((b - lo) / (hi - lo)).clamp(0.0, 1.0);
+    return (zone - 1 + within) / 5;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final (label, color) = switch (status) {
-      ZoneStatus.inZone => ('IN TARGET ZONE', theme.colorScheme.primary),
-      ZoneStatus.above => ('ABOVE TARGET', AppColors.danger),
-      ZoneStatus.below => ('BELOW TARGET', AppColors.zones[1]),
-      ZoneStatus.unknown => (
-        currentZone == 0 ? 'BELOW ZONE 1' : null,
-        theme.colorScheme.onSurfaceVariant,
-      ),
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final zoneColor = currentZone != null && currentZone! > 0
+        ? AppColors.zones[currentZone! - 1]
+        : muted;
+    final zoneLabel = switch (currentZone) {
+      null => 'No zone',
+      0 => 'Below zone 1',
+      final z => 'Zone $z',
     };
+    final target = zones != null && targetZone != null
+        ? 'target ${zones!.lower(targetZone!)}–${zones!.upper(targetZone!)}'
+        : targetZone != null
+        ? 'target zone $targetZone'
+        : null;
+    final pos = _position();
+
     return Semantics(
       label: currentZone == null
           ? 'Heart rate zone unknown'
-          : currentZone == 0
-          ? 'Below zone 1'
-          : 'Zone $currentZone'
-                '${targetZone == null ? '' : ', target zone $targetZone'}',
+          : '$zoneLabel'
+                '${targetZone == null ? '' : ', target zone $targetZone'}'
+                '${switch (status) {
+                  ZoneStatus.inZone => ', in target',
+                  ZoneStatus.above => ', above target',
+                  ZoneStatus.below => ', below target',
+                  ZoneStatus.unknown => '',
+                }}',
       excludeSemantics: true,
       child: Column(
         children: [
-          SizedBox(
-            height: 76,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+          Text.rich(
+            TextSpan(
               children: [
-                for (var z = 1; z <= 5; z++)
-                  Expanded(
-                    flex: z == currentZone ? 2 : 1,
-                    child: _Block(
-                      zone: z,
-                      current: z == currentZone,
-                      target: z == targetZone,
-                      range: zones == null
-                          ? null
-                          : '${zones!.lower(z)}–${zones!.upper(z)}',
-                    ),
+                TextSpan(
+                  text: zoneLabel,
+                  style: TextStyle(
+                    color: zoneColor,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (target != null)
+                  TextSpan(
+                    text: '  ·  $target',
+                    style: TextStyle(color: muted),
                   ),
               ],
             ),
+            style: theme.textTheme.titleMedium,
           ),
-          if (label != null) ...[
-            const SizedBox(height: AppSpacing.sm),
-            StatusBadge(label: label, color: color),
-          ],
+          const SizedBox(height: AppSpacing.md),
+          SizedBox(
+            height: _marker,
+            child: LayoutBuilder(
+              builder: (context, c) {
+                final w = c.maxWidth;
+                return Stack(
+                  clipBehavior: Clip.none,
+                  alignment: Alignment.centerLeft,
+                  children: [
+                    Row(
+                      children: [
+                        for (var z = 1; z <= 5; z++) ...[
+                          if (z > 1) const SizedBox(width: _gap),
+                          Expanded(child: _segment(theme, z)),
+                        ],
+                      ],
+                    ),
+                    if (pos != null)
+                      AnimatedPositioned(
+                        duration: const Duration(milliseconds: 600),
+                        curve: Curves.easeOutCubic,
+                        left: (pos * w - _marker / 2).clamp(0, w - _marker),
+                        child: Container(
+                          width: _marker,
+                          height: _marker,
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.onSurface,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: theme.scaffoldBackgroundColor,
+                              width: 3,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
         ],
       ),
     );
   }
-}
 
-class _Block extends StatelessWidget {
-  const _Block({
-    required this.zone,
-    required this.current,
-    required this.target,
-    this.range,
-  });
-
-  final int zone;
-  final bool current;
-  final bool target;
-  final String? range;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = AppColors.zones[zone - 1];
-    final fg = current ? AppColors.onVolt : theme.colorScheme.onSurface;
+  Widget _segment(ThemeData theme, int z) {
+    final color = AppColors.zones[z - 1];
+    final current = z == currentZone;
+    final isTarget = z == targetZone;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 350),
-      curve: Curves.easeOutCubic,
-      margin: const EdgeInsets.symmetric(horizontal: 3),
-      height: current ? 76 : 64,
+      height: _barHeight,
       decoration: BoxDecoration(
-        color: current ? color : color.withValues(alpha: 0.22),
-        borderRadius: BorderRadius.circular(14),
-        border: target
-            ? Border.all(color: theme.colorScheme.onSurface, width: 2.5)
-            : null,
-        boxShadow: current
-            ? [BoxShadow(color: color.withValues(alpha: 0.45), blurRadius: 16)]
-            : null,
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-      // Shrinks the text rather than overflowing on narrow phones.
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Z$zone',
-              style:
-                  (current
-                          ? theme.textTheme.titleLarge
-                          : theme.textTheme.titleMedium)
-                      ?.copyWith(color: fg, fontWeight: FontWeight.w800),
-            ),
-            if (range != null)
-              FittedBox(
-                child: Text(
-                  range!,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: fg.withValues(alpha: current ? 0.85 : 0.7),
-                    letterSpacing: 0,
-                  ),
-                ),
-              ),
-            if (target && !current)
-              Text(
-                'TARGET',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: fg,
-                  fontSize: 9,
-                  letterSpacing: 0.8,
-                ),
-              ),
-          ],
-        ),
+        color: current || isTarget ? color : color.withValues(alpha: 0.25),
+        borderRadius: BorderRadius.circular(_barHeight / 2),
       ),
     );
   }

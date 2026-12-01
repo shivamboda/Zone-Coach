@@ -15,6 +15,9 @@ class RecoveryTestButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextButton.icon(
       onPressed: () => _choose(context),
+      style: TextButton.styleFrom(
+        foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
       icon: const Icon(Icons.timer_rounded),
       label: const Text('Recovery test'),
     );
