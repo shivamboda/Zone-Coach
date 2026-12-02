@@ -156,35 +156,38 @@ void main() {
     expect(hr.started, isFalse);
   });
 
-  test('treadmill run: no GPS, time and HR recorded, distance typed in', () async {
-    await settings.setIndoor(true);
-    c = build();
-    expect(await c.start(), StartProblem.none);
-    expect(c.state.value.indoor, isTrue);
-    expect(location.keptAlive, isTrue);
-    expect(location.background, isNull); // GPS tracking never started
+  test(
+    'treadmill run: no GPS, time and HR recorded, distance typed in',
+    () async {
+      await settings.setIndoor(true);
+      c = build();
+      expect(await c.start(), StartProblem.none);
+      expect(c.state.value.indoor, isTrue);
+      expect(location.keptAlive, isTrue);
+      expect(location.background, isNull); // GPS tracking never started
 
-    for (var i = 1; i <= 10; i++) {
-      now = t0.add(Duration(seconds: i));
-      hr.emit(140, now);
-      await pumpEventQueue();
-      c.tick();
-    }
-    final id = await c.stop();
-    var run = await db.select(db.runs).getSingle();
-    expect(run.indoor, isTrue);
-    expect(run.distanceM, 0);
-    expect(run.movingTimeMs, 10000);
-    expect(run.avgHr, 140);
-    expect(await db.select(db.gpsPoints).get(), isEmpty);
-    expect(voice.spoken.last, 'Run finished. Time 10 seconds.');
+      for (var i = 1; i <= 10; i++) {
+        now = t0.add(Duration(seconds: i));
+        hr.emit(140, now);
+        await pumpEventQueue();
+        c.tick();
+      }
+      final id = await c.stop();
+      var run = await db.select(db.runs).getSingle();
+      expect(run.indoor, isTrue);
+      expect(run.distanceM, 0);
+      expect(run.movingTimeMs, 10000);
+      expect(run.avgHr, 140);
+      expect(await db.select(db.gpsPoints).get(), isEmpty);
+      expect(voice.spoken.last, 'Run finished. Time 10 seconds.');
 
-    // The runner types the treadmill distance; later saves must not undo it.
-    await RunRecorder(db).setDistance(id!, 1500);
-    await c.dispose();
-    run = await db.select(db.runs).getSingle();
-    expect(run.distanceM, 1500);
-  });
+      // The runner types the treadmill distance; later saves must not undo it.
+      await RunRecorder(db).setDistance(id!, 1500);
+      await c.dispose();
+      run = await db.select(db.runs).getSingle();
+      expect(run.distanceM, 1500);
+    },
+  );
 
   test('announces start and the first kilometre split', () async {
     c = build();
@@ -284,7 +287,7 @@ void main() {
   test(
     'Zone Coach: announces target, then "ease off" when above zone',
     () async {
-      await settings.setAge(30); // max 187 → zone 2 = 112–130 bpm
+      await settings.setAge(30); // max 187 â†’ zone 2 = 112â€“130 bpm
       await settings.setTargetZone(2);
       c = build();
       await c.start();
@@ -298,7 +301,10 @@ void main() {
       }
       await pumpEventQueue();
       expect(voice.spoken, contains('Zone coach is on. Target, zone 2.'));
-      expect(voice.spoken, contains('Above your zone. Ease off a little.'));
+      expect(
+        voice.spoken,
+        contains('Above your zone. Ease off, and give it a minute to settle.'),
+      );
       expect(voice.clipsPlayed, anyElement(equals(['zone_above'])));
       expect(c.state.value.currentZone, 4);
     },
@@ -316,7 +322,7 @@ void main() {
     expect(voice.spoken.where((s) => s.contains('zone')), isEmpty);
     expect(c.state.value.targetZone, isNull);
     // Zones are still known, so the current zone is still shown
-    // (170 bpm ≥ 168 = zone 5 start for max 187).
+    // (170 bpm â‰¥ 168 = zone 5 start for max 187).
     expect(c.state.value.currentZone, 5);
   });
 
@@ -328,7 +334,7 @@ void main() {
     }
     expect(c.startRecovery(RecoveryMode.passive), isTrue);
     expect(c.state.value.recovery?.startHr, 180);
-    // Heart rate falls 180 → 155 at 60 s → 140 at 120 s.
+    // Heart rate falls 180 â†’ 155 at 60 s â†’ 140 at 120 s.
     for (var i = 21; i <= 145; i++) {
       final t = i - 20;
       final bpm = t <= 60

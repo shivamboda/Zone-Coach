@@ -5,7 +5,7 @@
 - Bug: GhostLap never linked two runs of the same loop (1.6 vs 2.0 km) because of the ±15 % length rule. Relaxed (D16), best = pace, one-off backfill links older runs.
 - Bug: Recovery tab opened on Passive while the only test was Active, so it looked empty. Now opens on the latest test's type.
 - New: Treadmill mode (D17). Outdoor/Treadmill switch on the Run tab, HR + time live screen, distance entered at the finish, schema v2 (`runs.indoor`).
-- Not yet known: whether Zone Coach cues were heard on the 1 Dec run (no on-device cue log).
+- Runner confirmed hearing many "slow down" cues; slowed only 10–15 s each time. Coach now explains the lag and adapts its reminders (D18). Replaying the 1 Dec HR through the new coach: one walk suggestion at 5:28, "coming down" three times, back in zone at 14:18.
 
 ## 2026-11-30 — Milestones 4 & 5: Recovery Tracker and GhostLap (code complete, awaiting run tests)
 **Recovery Tracker**

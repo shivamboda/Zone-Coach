@@ -99,11 +99,37 @@ void main() {
 
     test('reminders while still above, at most once a minute', () {
       feed(0, 59, 125);
-      feed(60, 239, 155); // 3 minutes above
+      feed(60, 239, 155); // 3 minutes above, not coming down
       final cues = said.whereType<AboveZone>().toList();
-      expect(cues.length, inInclusiveRange(3, 4));
       expect(cues.first.repeat, isFalse);
       expect(cues.skip(1).every((c) => c.repeat), isTrue);
+      // One reminder is replaced by the walk suggestion (after 2 minutes).
+      expect(said.whereType<TryWalking>(), hasLength(1));
+      expect(said.length, inInclusiveRange(3, 4));
+      expect(said.whereType<HrFalling>(), isEmpty);
+    });
+
+    test('above but heart rate falling → "coming down", no walk cue', () {
+      feed(0, 59, 125);
+      feed(60, 100, 160); // above: first cue
+      expect(said.whereType<AboveZone>(), hasLength(1));
+      said.clear();
+      // Runner slows: HR drifts down 160 → 140, still above the 132 top.
+      for (var i = 101; i <= 220; i++) {
+        said.addAll(coach.addSample(160 - (i - 100) ~/ 6, t0.add(s(i))));
+      }
+      expect(said.whereType<HrFalling>(), isNotEmpty);
+      expect(said.whereType<TryWalking>(), isEmpty);
+      expect(said.whereType<AboveZone>(), isEmpty);
+    });
+
+    test('walk suggestion comes once per spell above the zone', () {
+      feed(0, 59, 125);
+      feed(60, 420, 158); // 6 minutes above
+      expect(said.whereType<TryWalking>(), hasLength(1));
+      feed(421, 520, 125); // back in zone
+      feed(521, 700, 158); // above again for 3 minutes
+      expect(said.whereType<TryWalking>(), hasLength(2));
     });
 
     test('coming back → "back in zone 2"', () {

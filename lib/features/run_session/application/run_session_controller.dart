@@ -504,7 +504,7 @@ class RunSessionController {
             // Zone cues replace each other while waiting, so the runner
             // never hears an outdated one.
             key: 'zone',
-            priority: e is AboveZone
+            priority: e is AboveZone || e is TryWalking
                 ? AnnouncementPriority.high
                 : AnnouncementPriority.normal,
           ),

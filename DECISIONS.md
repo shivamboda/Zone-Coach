@@ -20,6 +20,7 @@
 | D15 | 2026-11-30 | GhostLap draws route shapes from GPS points, with no map tiles. | No network, no API keys, no cost, privacy. |
 | D16 | 2026-12-02 | GhostLap routes: same start and two-way path overlap of at least 85 %; lengths may differ by up to 40 %. "Best" means best average pace. | A real loop run (1.6 vs 2.0 km, same streets) was rejected by the old ±15 % rule. Pace stays comparable when one run adds a section. |
 | D17 | 2026-12-02 | Treadmill runs: no GPS; distance typed in from the treadmill display at the end. A low-power location stream keeps the Android foreground service alive. | Accurate without step-counter guesswork. Reuses the proven keep-alive with no new dependency. A step-based live estimate can come later. |
+| D18 | 2026-12-02 | Zone Coach above-zone reminders adapt: "coming down, hold this pace" when HR has dropped 3+ bpm since the last cue and is still falling; "try walking for a minute" once per spell after 2 min above without coming down. The first cue says to give it a minute. | Runner feedback: repeated "slow down" every 60 s gave no sign that slowing was working, and heart rate lags effort by 30 s to 2 min. |
 
 ## Open questions
 | ID | Question | Needed by |

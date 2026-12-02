@@ -14,6 +14,8 @@ abstract final class CoachPhrases {
   static Utterance forEvent(CoachEvent e) => switch (e) {
     AboveZone(repeat: false) => _fixed('zone_above'),
     AboveZone(repeat: true) => _fixed('zone_still_above'),
+    HrFalling() => _fixed('zone_coming_down'),
+    TryWalking() => _fixed('zone_try_walking'),
     BelowZone(repeat: false) => _fixed('zone_below'),
     BelowZone(repeat: true) => _fixed('zone_still_below'),
     BackInZone(:final zone) => Utterance(

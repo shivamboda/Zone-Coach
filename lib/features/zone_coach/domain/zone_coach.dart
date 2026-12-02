@@ -25,6 +25,17 @@ class BackInZone extends CoachEvent {
   final int zone;
 }
 
+/// Still above, but heart rate has dropped since the last cue: slowing
+/// down is working, so say "hold this pace" instead of nagging.
+class HrFalling extends CoachEvent {
+  const HrFalling();
+}
+
+/// Above the zone for a while and not coming down: suggest a walk break.
+class TryWalking extends CoachEvent {
+  const TryWalking();
+}
+
 class InZoneStreak extends CoachEvent {
   const InZoneStreak(this.minutes);
   final int minutes;
@@ -40,6 +51,8 @@ class CoachSettings {
     this.warmUp = const Duration(minutes: 3),
     this.streakEvery = const Duration(minutes: 5),
     this.staleAfter = const Duration(seconds: 10),
+    this.walkAfter = const Duration(minutes: 2),
+    this.fallingBpm = 3,
   });
 
   /// Exponential smoothing time constant for heart rate.
@@ -64,6 +77,14 @@ class CoachSettings {
 
   /// Readings older than this are ignored and the coach goes quiet.
   final Duration staleAfter;
+
+  /// Above the zone this long without coming down: suggest walking (once
+  /// per spell above the zone).
+  final Duration walkAfter;
+
+  /// Smoothed HR must be this much lower than at the last cue (and still
+  /// trending down) to count as "coming down".
+  final int fallingBpm;
 }
 
 /// Zone Coach's brain: turns a stream of heart-rate readings into a few
@@ -82,6 +103,10 @@ class CoachSettings {
 ///    [CoachSettings.reminderEvery].
 /// 5. **No "speed up"** during warm-up.
 /// 6. **Stale data = silence.** Never coach on old readings.
+/// 7. **Heart rate lags effort** by 30 s to 2 min. While above the zone, a
+///    reminder becomes "coming down, hold this pace" when HR has dropped
+///    since the last cue, and "try walking" after [CoachSettings.walkAfter]
+///    above without coming down.
 class ZoneCoach {
   ZoneCoach({
     required this.zones,
@@ -105,6 +130,12 @@ class ZoneCoach {
   DateTime? _inZoneSince;
   int _streaksAnnounced = 0;
   bool _announcedOutOfZone = false;
+  DateTime? _aboveSince;
+  double? _hrAtLastCue;
+  bool _suggestedWalk = false;
+
+  /// Smoothed HR over the last 20 s, for the trend.
+  final _recent = <(DateTime, double)>[];
 
   double? get smoothedBpm => _smoothed;
   ZoneStatus get status => _status;
@@ -130,13 +161,26 @@ class ZoneCoach {
       _smoothed = _smoothed! + alpha * (bpm - _smoothed!);
     }
     _lastSampleAt = at;
-    return _evaluate(at);
+    _recent.add((at, _smoothed!));
+    _recent.removeWhere(
+      (r) => at.difference(r.$1) > const Duration(seconds: 20),
+    );
+    final events = _evaluate(at);
+    if (events.isNotEmpty) _hrAtLastCue = _smoothed;
+    return events;
   }
 
   /// True when the latest reading is too old to coach on.
   bool isStale(DateTime now) =>
       _lastSampleAt == null ||
       now.difference(_lastSampleAt!) > settings.staleAfter;
+
+  /// Lower than at the last cue and still heading down.
+  bool _isFalling(double hr) {
+    final atCue = _hrAtLastCue;
+    if (atCue == null || _recent.length < 2) return false;
+    return hr <= atCue - settings.fallingBpm && hr < _recent.first.$2;
+  }
 
   ZoneStatus _rawStatus(double hr) {
     final h = settings.hysteresisBpm;
@@ -180,6 +224,8 @@ class ZoneCoach {
           _announcedOutOfZone = false;
         case ZoneStatus.above:
           _inZoneSince = null;
+          _aboveSince = now;
+          _suggestedWalk = false;
           events.add(const AboveZone(repeat: false));
           _announcedOutOfZone = true;
           _lastCueAt = now;
@@ -201,7 +247,17 @@ class ZoneCoach {
     final canRemind = sinceCue == null || sinceCue >= settings.reminderEvery;
     switch (_status) {
       case ZoneStatus.above when canRemind:
-        events.add(AboveZone(repeat: _announcedOutOfZone));
+        final above = _aboveSince == null ? null : now.difference(_aboveSince!);
+        if (_isFalling(hr)) {
+          events.add(const HrFalling());
+        } else if (!_suggestedWalk &&
+            above != null &&
+            above >= settings.walkAfter) {
+          _suggestedWalk = true;
+          events.add(const TryWalking());
+        } else {
+          events.add(AboveZone(repeat: _announcedOutOfZone));
+        }
         _announcedOutOfZone = true;
         _lastCueAt = now;
       case ZoneStatus.below when canRemind && !inWarmUp:
