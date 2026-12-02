@@ -18,6 +18,8 @@
 | D13 | 2026-11-30 | Voice: pre-rendered Kokoro (Apache-2.0) clips joined at runtime, with the phone's TTS as fallback. No on-device model. | Natural sound, small size (~20 MB for ~3,400 clips), no battery cost, offline. On-device Kokoro was too slow and buggy on phones. |
 | D14 | 2026-11-30 | Charts: `fl_chart` (MIT). | Mature, no native code, covers line charts. Simple bars stay custom. |
 | D15 | 2026-11-30 | GhostLap draws route shapes from GPS points, with no map tiles. | No network, no API keys, no cost, privacy. |
+| D16 | 2026-12-02 | GhostLap routes: same start and two-way path overlap of at least 85 %; lengths may differ by up to 40 %. "Best" means best average pace. | A real loop run (1.6 vs 2.0 km, same streets) was rejected by the old ±15 % rule. Pace stays comparable when one run adds a section. |
+| D17 | 2026-12-02 | Treadmill runs: no GPS; distance typed in from the treadmill display at the end. A low-power location stream keeps the Android foreground service alive. | Accurate without step-counter guesswork. Reuses the proven keep-alive with no new dependency. A step-based live estimate can come later. |
 
 ## Open questions
 | ID | Question | Needed by |

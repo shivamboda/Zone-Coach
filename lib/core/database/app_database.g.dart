@@ -665,6 +665,19 @@ class $RunsTable extends Runs with TableInfo<$RunsTable, Run> {
         type: DriftSqlType.string,
         requiredDuringInsert: false,
       ).withConverter<HrSourceKind?>($RunsTable.$converterhrSourcen);
+  static const VerificationMeta _indoorMeta = const VerificationMeta('indoor');
+  @override
+  late final GeneratedColumn<bool> indoor = GeneratedColumn<bool>(
+    'indoor',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("indoor" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _routeIdMeta = const VerificationMeta(
     'routeId',
   );
@@ -694,6 +707,7 @@ class $RunsTable extends Runs with TableInfo<$RunsTable, Run> {
     avgHr,
     maxHr,
     hrSource,
+    indoor,
     routeId,
   ];
   @override
@@ -779,6 +793,12 @@ class $RunsTable extends Runs with TableInfo<$RunsTable, Run> {
         maxHr.isAcceptableOrUnknown(data['max_hr']!, _maxHrMeta),
       );
     }
+    if (data.containsKey('indoor')) {
+      context.handle(
+        _indoorMeta,
+        indoor.isAcceptableOrUnknown(data['indoor']!, _indoorMeta),
+      );
+    }
     if (data.containsKey('route_id')) {
       context.handle(
         _routeIdMeta,
@@ -850,6 +870,10 @@ class $RunsTable extends Runs with TableInfo<$RunsTable, Run> {
           data['${effectivePrefix}hr_source'],
         ),
       ),
+      indoor: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}indoor'],
+      )!,
       routeId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}route_id'],
@@ -889,6 +913,9 @@ class Run extends DataClass implements Insertable<Run> {
   final int? maxHr;
   final HrSourceKind? hrSource;
 
+  /// Treadmill run: no GPS. Distance is typed in by the runner at the end.
+  final bool indoor;
+
   /// GhostLap route this run belongs to (null until matched).
   final String? routeId;
   const Run({
@@ -905,6 +932,7 @@ class Run extends DataClass implements Insertable<Run> {
     this.avgHr,
     this.maxHr,
     this.hrSource,
+    required this.indoor,
     this.routeId,
   });
   @override
@@ -939,6 +967,7 @@ class Run extends DataClass implements Insertable<Run> {
         $RunsTable.$converterhrSourcen.toSql(hrSource),
       );
     }
+    map['indoor'] = Variable<bool>(indoor);
     if (!nullToAbsent || routeId != null) {
       map['route_id'] = Variable<String>(routeId);
     }
@@ -970,6 +999,7 @@ class Run extends DataClass implements Insertable<Run> {
       hrSource: hrSource == null && nullToAbsent
           ? const Value.absent()
           : Value(hrSource),
+      indoor: Value(indoor),
       routeId: routeId == null && nullToAbsent
           ? const Value.absent()
           : Value(routeId),
@@ -999,6 +1029,7 @@ class Run extends DataClass implements Insertable<Run> {
       hrSource: $RunsTable.$converterhrSourcen.fromJson(
         serializer.fromJson<String?>(json['hrSource']),
       ),
+      indoor: serializer.fromJson<bool>(json['indoor']),
       routeId: serializer.fromJson<String?>(json['routeId']),
     );
   }
@@ -1023,6 +1054,7 @@ class Run extends DataClass implements Insertable<Run> {
       'hrSource': serializer.toJson<String?>(
         $RunsTable.$converterhrSourcen.toJson(hrSource),
       ),
+      'indoor': serializer.toJson<bool>(indoor),
       'routeId': serializer.toJson<String?>(routeId),
     };
   }
@@ -1041,6 +1073,7 @@ class Run extends DataClass implements Insertable<Run> {
     Value<int?> avgHr = const Value.absent(),
     Value<int?> maxHr = const Value.absent(),
     Value<HrSourceKind?> hrSource = const Value.absent(),
+    bool? indoor,
     Value<String?> routeId = const Value.absent(),
   }) => Run(
     id: id ?? this.id,
@@ -1056,6 +1089,7 @@ class Run extends DataClass implements Insertable<Run> {
     avgHr: avgHr.present ? avgHr.value : this.avgHr,
     maxHr: maxHr.present ? maxHr.value : this.maxHr,
     hrSource: hrSource.present ? hrSource.value : this.hrSource,
+    indoor: indoor ?? this.indoor,
     routeId: routeId.present ? routeId.value : this.routeId,
   );
   Run copyWithCompanion(RunsCompanion data) {
@@ -1077,6 +1111,7 @@ class Run extends DataClass implements Insertable<Run> {
       avgHr: data.avgHr.present ? data.avgHr.value : this.avgHr,
       maxHr: data.maxHr.present ? data.maxHr.value : this.maxHr,
       hrSource: data.hrSource.present ? data.hrSource.value : this.hrSource,
+      indoor: data.indoor.present ? data.indoor.value : this.indoor,
       routeId: data.routeId.present ? data.routeId.value : this.routeId,
     );
   }
@@ -1097,6 +1132,7 @@ class Run extends DataClass implements Insertable<Run> {
           ..write('avgHr: $avgHr, ')
           ..write('maxHr: $maxHr, ')
           ..write('hrSource: $hrSource, ')
+          ..write('indoor: $indoor, ')
           ..write('routeId: $routeId')
           ..write(')'))
         .toString();
@@ -1117,6 +1153,7 @@ class Run extends DataClass implements Insertable<Run> {
     avgHr,
     maxHr,
     hrSource,
+    indoor,
     routeId,
   );
   @override
@@ -1136,6 +1173,7 @@ class Run extends DataClass implements Insertable<Run> {
           other.avgHr == this.avgHr &&
           other.maxHr == this.maxHr &&
           other.hrSource == this.hrSource &&
+          other.indoor == this.indoor &&
           other.routeId == this.routeId);
 }
 
@@ -1153,6 +1191,7 @@ class RunsCompanion extends UpdateCompanion<Run> {
   final Value<int?> avgHr;
   final Value<int?> maxHr;
   final Value<HrSourceKind?> hrSource;
+  final Value<bool> indoor;
   final Value<String?> routeId;
   final Value<int> rowid;
   const RunsCompanion({
@@ -1169,6 +1208,7 @@ class RunsCompanion extends UpdateCompanion<Run> {
     this.avgHr = const Value.absent(),
     this.maxHr = const Value.absent(),
     this.hrSource = const Value.absent(),
+    this.indoor = const Value.absent(),
     this.routeId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -1186,6 +1226,7 @@ class RunsCompanion extends UpdateCompanion<Run> {
     this.avgHr = const Value.absent(),
     this.maxHr = const Value.absent(),
     this.hrSource = const Value.absent(),
+    this.indoor = const Value.absent(),
     this.routeId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : startedAt = Value(startedAt),
@@ -1204,6 +1245,7 @@ class RunsCompanion extends UpdateCompanion<Run> {
     Expression<int>? avgHr,
     Expression<int>? maxHr,
     Expression<String>? hrSource,
+    Expression<bool>? indoor,
     Expression<String>? routeId,
     Expression<int>? rowid,
   }) {
@@ -1221,6 +1263,7 @@ class RunsCompanion extends UpdateCompanion<Run> {
       if (avgHr != null) 'avg_hr': avgHr,
       if (maxHr != null) 'max_hr': maxHr,
       if (hrSource != null) 'hr_source': hrSource,
+      if (indoor != null) 'indoor': indoor,
       if (routeId != null) 'route_id': routeId,
       if (rowid != null) 'rowid': rowid,
     });
@@ -1240,6 +1283,7 @@ class RunsCompanion extends UpdateCompanion<Run> {
     Value<int?>? avgHr,
     Value<int?>? maxHr,
     Value<HrSourceKind?>? hrSource,
+    Value<bool>? indoor,
     Value<String?>? routeId,
     Value<int>? rowid,
   }) {
@@ -1257,6 +1301,7 @@ class RunsCompanion extends UpdateCompanion<Run> {
       avgHr: avgHr ?? this.avgHr,
       maxHr: maxHr ?? this.maxHr,
       hrSource: hrSource ?? this.hrSource,
+      indoor: indoor ?? this.indoor,
       routeId: routeId ?? this.routeId,
       rowid: rowid ?? this.rowid,
     );
@@ -1308,6 +1353,9 @@ class RunsCompanion extends UpdateCompanion<Run> {
         $RunsTable.$converterhrSourcen.toSql(hrSource.value),
       );
     }
+    if (indoor.present) {
+      map['indoor'] = Variable<bool>(indoor.value);
+    }
     if (routeId.present) {
       map['route_id'] = Variable<String>(routeId.value);
     }
@@ -1333,6 +1381,7 @@ class RunsCompanion extends UpdateCompanion<Run> {
           ..write('avgHr: $avgHr, ')
           ..write('maxHr: $maxHr, ')
           ..write('hrSource: $hrSource, ')
+          ..write('indoor: $indoor, ')
           ..write('routeId: $routeId, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -3660,6 +3709,7 @@ typedef $$RunsTableCreateCompanionBuilder = RunsCompanion Function({
   Value<int?> avgHr,
   Value<int?> maxHr,
   Value<HrSourceKind?> hrSource,
+  Value<bool> indoor,
   Value<String?> routeId,
   Value<int> rowid,
 });
@@ -3677,6 +3727,7 @@ typedef $$RunsTableUpdateCompanionBuilder = RunsCompanion Function({
   Value<int?> avgHr,
   Value<int?> maxHr,
   Value<HrSourceKind?> hrSource,
+  Value<bool> indoor,
   Value<String?> routeId,
   Value<int> rowid,
 });
@@ -3832,6 +3883,11 @@ class $$RunsTableFilterComposer extends Composer<_$AppDatabase, $RunsTable> {
   get hrSource => $composableBuilder(
     column: $table.hrSource,
     builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<bool> get indoor => $composableBuilder(
+    column: $table.indoor,
+    builder: (column) => ColumnFilters(column),
   );
 
   $$RoutesTableFilterComposer get routeId {
@@ -4006,6 +4062,11 @@ class $$RunsTableOrderingComposer extends Composer<_$AppDatabase, $RunsTable> {
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get indoor => $composableBuilder(
+    column: $table.indoor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$RoutesTableOrderingComposer get routeId {
     final $$RoutesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -4081,6 +4142,9 @@ class $$RunsTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<HrSourceKind?, String> get hrSource =>
       $composableBuilder(column: $table.hrSource, builder: (column) => column);
+
+  GeneratedColumn<bool> get indoor =>
+      $composableBuilder(column: $table.indoor, builder: (column) => column);
 
   $$RoutesTableAnnotationComposer get routeId {
     final $$RoutesTableAnnotationComposer composer = $composerBuilder(
@@ -4227,6 +4291,7 @@ class $$RunsTableTableManager
                 Value<int?> avgHr = const Value.absent(),
                 Value<int?> maxHr = const Value.absent(),
                 Value<HrSourceKind?> hrSource = const Value.absent(),
+                Value<bool> indoor = const Value.absent(),
                 Value<String?> routeId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RunsCompanion(
@@ -4243,6 +4308,7 @@ class $$RunsTableTableManager
                 avgHr: avgHr,
                 maxHr: maxHr,
                 hrSource: hrSource,
+                indoor: indoor,
                 routeId: routeId,
                 rowid: rowid,
               ),
@@ -4261,6 +4327,7 @@ class $$RunsTableTableManager
                 Value<int?> avgHr = const Value.absent(),
                 Value<int?> maxHr = const Value.absent(),
                 Value<HrSourceKind?> hrSource = const Value.absent(),
+                Value<bool> indoor = const Value.absent(),
                 Value<String?> routeId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RunsCompanion.insert(
@@ -4277,6 +4344,7 @@ class $$RunsTableTableManager
                 avgHr: avgHr,
                 maxHr: maxHr,
                 hrSource: hrSource,
+                indoor: indoor,
                 routeId: routeId,
                 rowid: rowid,
               ),

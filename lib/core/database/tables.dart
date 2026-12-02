@@ -46,6 +46,9 @@ class Runs extends Table with SyncColumns {
   IntColumn get maxHr => integer().nullable()();
   TextColumn get hrSource => textEnum<HrSourceKind>().nullable()();
 
+  /// Treadmill run: no GPS. Distance is typed in by the runner at the end.
+  BoolColumn get indoor => boolean().withDefault(const Constant(false))();
+
   /// GhostLap route this run belongs to (null until matched).
   TextColumn get routeId => text().nullable().references(Routes, #id)();
 

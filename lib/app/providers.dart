@@ -129,6 +129,12 @@ final zoneSettingsProvider = StreamProvider(
 final autoPauseProvider = StreamProvider(
   (ref) => ref.watch(settingsRepositoryProvider).watchAutoPause(),
 );
+
+/// Outdoor (false) or treadmill (true), remembered between runs.
+final indoorProvider = StreamProvider(
+  (ref) => ref.watch(settingsRepositoryProvider).watchIndoor(),
+);
+
 final voiceEnabledProvider = StreamProvider(
   (ref) => ref.watch(settingsRepositoryProvider).watchVoiceEnabled(),
 );

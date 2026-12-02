@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
@@ -45,7 +46,9 @@ class RunSummaryView extends ConsumerWidget {
           : _Body(
               details: d,
               justFinished: justFinished,
-              shape: ref.watch(runDetailShapeProvider(runId)).value,
+              shape: d.run.indoor
+                  ? null
+                  : ref.watch(runDetailShapeProvider(runId)).value,
               zones: ref.watch(zoneSettingsProvider).value?.zones,
               onDone: onDone,
               onDelete: () => _delete(context, ref),
@@ -113,33 +116,39 @@ class _Body extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
         Text(
-          Fmt.shortDate(run.startedAt).toUpperCase(),
+          '${Fmt.shortDate(run.startedAt)}${run.indoor ? ' · Treadmill' : ''}'
+              .toUpperCase(),
           style: theme.textTheme.labelMedium?.copyWith(color: muted),
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(
-          justFinished ? 'Run complete' : Fmt.runTitle(run.startedAt),
+          justFinished
+              ? 'Run complete'
+              : Fmt.runTitle(run.startedAt, indoor: run.indoor),
           style: theme.textTheme.headlineMedium,
         ),
         const SizedBox(height: AppSpacing.md),
-        Semantics(
-          label: '${Fmt.km(run.distanceM)} kilometres',
-          excludeSemantics: true,
-          child: Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(
-                  text: Fmt.km(run.distanceM),
-                  style: theme.textTheme.displayLarge?.copyWith(fontSize: 88),
-                ),
-                TextSpan(
-                  text: ' km',
-                  style: theme.textTheme.titleLarge?.copyWith(color: muted),
-                ),
-              ],
+        if (run.indoor)
+          TreadmillDistance(run: run, askNow: justFinished)
+        else
+          Semantics(
+            label: '${Fmt.km(run.distanceM)} kilometres',
+            excludeSemantics: true,
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: Fmt.km(run.distanceM),
+                    style: theme.textTheme.displayLarge?.copyWith(fontSize: 88),
+                  ),
+                  TextSpan(
+                    text: ' km',
+                    style: theme.textTheme.titleLarge?.copyWith(color: muted),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
         if (shape != null && shape!.length > 1) ...[
           const SizedBox(height: AppSpacing.sm),
           Container(
@@ -211,10 +220,11 @@ class _Body extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'GPS: ${details.gpsPointCount} points, '
-                      '${details.gpsRejectedCount} filtered out',
-                    ),
+                    if (!run.indoor)
+                      Text(
+                        'GPS: ${details.gpsPointCount} points, '
+                        '${details.gpsRejectedCount} filtered out',
+                      ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
                       q.sampleCount == 0
@@ -397,6 +407,151 @@ class _ZoneTimes extends StatelessWidget {
               ],
             ),
           ),
+      ],
+    );
+  }
+}
+
+/// A treadmill run's distance: typed in from the treadmill display. Shown
+/// as the big number once set (tap to correct), or as a prompt until then.
+/// Right after finishing, asks straight away.
+class TreadmillDistance extends ConsumerStatefulWidget {
+  const TreadmillDistance({required this.run, this.askNow = false, super.key});
+
+  final Run run;
+  final bool askNow;
+
+  @override
+  ConsumerState<TreadmillDistance> createState() => _TreadmillDistanceState();
+}
+
+class _TreadmillDistanceState extends ConsumerState<TreadmillDistance> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.askNow && widget.run.distanceM == 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _edit();
+      });
+    }
+  }
+
+  Future<void> _edit() async {
+    final km = await showDialog<double>(
+      context: context,
+      builder: (_) => _DistanceDialog(
+        initialKm: widget.run.distanceM == 0
+            ? null
+            : widget.run.distanceM / 1000,
+      ),
+    );
+    if (km == null || !mounted) return;
+    await ref.read(runRecorderProvider).setDistance(widget.run.id, km * 1000);
+    ref.invalidate(runDetailsProvider(widget.run.id));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final m = widget.run.distanceM;
+    if (m == 0) {
+      return Card(
+        child: ListTile(
+          leading: Icon(Icons.straighten_rounded, color: muted),
+          title: const Text('Add treadmill distance'),
+          subtitle: const Text('From the treadmill display'),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: _edit,
+        ),
+      );
+    }
+    return Semantics(
+      button: true,
+      label: '${Fmt.km(m)} kilometres. Edit distance',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: _edit,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(
+              Fmt.km(m),
+              style: theme.textTheme.displayLarge?.copyWith(fontSize: 88),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Text(
+                ' km',
+                style: theme.textTheme.titleLarge?.copyWith(color: muted),
+              ),
+            ),
+            const Spacer(),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 18),
+              child: Icon(Icons.edit_rounded, color: muted),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DistanceDialog extends StatefulWidget {
+  const _DistanceDialog({this.initialKm});
+  final double? initialKm;
+
+  @override
+  State<_DistanceDialog> createState() => _DistanceDialogState();
+}
+
+class _DistanceDialogState extends State<_DistanceDialog> {
+  late final _text = TextEditingController(
+    text: widget.initialKm?.toStringAsFixed(2) ?? '',
+  );
+  String? _error;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final km = double.tryParse(_text.text.trim().replaceAll(',', '.'));
+    if (km == null || km < 0.1 || km > 100) {
+      setState(() => _error = 'Enter a distance between 0.1 and 100 km');
+      return;
+    }
+    Navigator.pop(context, km);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Treadmill distance'),
+      content: TextField(
+        controller: _text,
+        autofocus: true,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: [
+          FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+        ],
+        decoration: InputDecoration(
+          suffixText: 'km',
+          hintText: 'e.g. 3.20',
+          errorText: _error,
+        ),
+        onSubmitted: (_) => _save(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Later'),
+        ),
+        TextButton(onPressed: _save, child: const Text('Save')),
       ],
     );
   }

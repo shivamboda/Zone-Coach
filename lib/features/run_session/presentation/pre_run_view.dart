@@ -23,6 +23,7 @@ class PreRunView extends ConsumerWidget {
     final theme = Theme.of(context);
     final sensor = ref.watch(savedSensorProvider).value;
     final voiceOn = ref.watch(voiceEnabledProvider).value ?? true;
+    final indoor = ref.watch(indoorProvider).value ?? false;
 
     final muted = theme.colorScheme.onSurfaceVariant;
 
@@ -30,6 +31,28 @@ class PreRunView extends ConsumerWidget {
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
         const UnfinishedRunBanner(),
+        Center(
+          child: SegmentedButton<bool>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(
+                value: false,
+                label: Text('Outdoor'),
+                icon: Icon(Icons.landscape_rounded),
+              ),
+              ButtonSegment(
+                value: true,
+                label: Text('Treadmill'),
+                icon: Icon(Icons.home_rounded),
+              ),
+            ],
+            selected: {indoor},
+            onSelectionChanged: starting
+                ? null
+                : (s) =>
+                      ref.read(settingsRepositoryProvider).setIndoor(s.first),
+          ),
+        ),
         const SizedBox(height: AppSpacing.lg),
         Center(
           child: StartButton(
@@ -45,7 +68,9 @@ class PreRunView extends ConsumerWidget {
           iconColor: sensor == null ? muted : AppColors.danger,
           title: sensor?.name ?? 'No heart-rate sensor',
           subtitle: sensor == null
-              ? 'Distance and pace still work without one'
+              ? (indoor
+                    ? 'Without one, only time is recorded'
+                    : 'Distance and pace still work without one')
               : 'Connects when you start',
           trailing: TextButton(
             onPressed: () => context.push('/sensors'),
@@ -54,8 +79,18 @@ class PreRunView extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         _ZoneCoachTile(hasSensor: sensor != null),
-        const SizedBox(height: AppSpacing.sm),
-        const _GhostTile(),
+        // GhostLap races a route: nothing to race on a treadmill.
+        if (!indoor) ...[
+          const SizedBox(height: AppSpacing.sm),
+          const _GhostTile(),
+        ] else ...[
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            'You add the distance from the treadmill when you finish.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+          ),
+        ],
         // Voice is the heart of the app, so it isn't a pre-run toggle. If it
         // was switched off in Settings, say so rather than run silently.
         if (!voiceOn) ...[
@@ -93,11 +128,16 @@ class PreRunView extends ConsumerWidget {
     }
     final problem = await ref.read(runSessionProvider).start();
     if (!context.mounted || problem == StartProblem.none) return;
+    final indoor = ref.read(indoorProvider).value ?? false;
+    // Indoors, location only keeps recording alive with the screen locked.
+    final why = indoor
+        ? 'so recording keeps going with your screen locked'
+        : 'to measure distance and pace';
     final location = ref.read(locationSourceProvider);
     final (title, body, action, open) = switch (problem) {
       StartProblem.locationServiceOff => (
         'Location is off',
-        'Turn on location so Zone Coach can measure distance and pace.',
+        'Turn on location $why.',
         'Open settings',
         location.openLocationSettings,
       ),
@@ -110,8 +150,8 @@ class PreRunView extends ConsumerWidget {
       ),
       _ => (
         'Location permission needed',
-        'Zone Coach needs your location while you use the app to measure '
-            'distance and pace. It is stored only on this phone.',
+        'Zone Coach needs your location while you use the app $why. '
+            'It is stored only on this phone.',
         'OK',
         () async {},
       ),

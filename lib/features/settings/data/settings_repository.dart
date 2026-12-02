@@ -46,6 +46,7 @@ class SettingsRepository {
   static const _sensorNameKey = 'hr_sensor_name';
   static const _voiceKey = 'voice_enabled';
   static const _autoPauseKey = 'auto_pause_enabled';
+  static const _indoorKey = 'run_indoor';
 
   // ---- generic helpers ----
   Stream<String?> _watch(String key) {
@@ -64,6 +65,11 @@ class SettingsRepository {
 
   Future<void> _remove(String key) =>
       (_db.delete(_db.appSettings)..where((s) => s.key.equals(key))).go();
+
+  // ---- outdoor / treadmill (remembered between runs) ----
+  Stream<bool> watchIndoor() => _watch(_indoorKey).map((v) => v == 'true');
+  Future<bool> getIndoor() async => await _get(_indoorKey) == 'true';
+  Future<void> setIndoor(bool on) => _set(_indoorKey, '$on');
 
   // ---- theme ----
   Stream<ThemeMode> watchThemeMode() => _watch(_themeKey).map(_parseTheme);

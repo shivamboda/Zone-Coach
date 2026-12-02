@@ -90,32 +90,36 @@ class LiveRunView extends StatelessWidget {
                       bpm: s.hrStale ? null : s.hrBpm,
                     ),
                   ],
-                  const SizedBox(height: AppSpacing.xl * 1.5),
-                  Row(
-                    children: [
-                      if (s.hasSensor)
-                        Expanded(
-                          child: _Stat(
-                            label: 'Time',
-                            value: Fmt.duration(s.movingTime.inMilliseconds),
+                  if (s.hasSensor || !s.indoor) ...[
+                    const SizedBox(height: AppSpacing.xl * 1.5),
+                    Row(
+                      children: [
+                        if (s.hasSensor)
+                          Expanded(
+                            child: _Stat(
+                              label: 'Time',
+                              value: Fmt.duration(s.movingTime.inMilliseconds),
+                            ),
                           ),
-                        ),
-                      Expanded(
-                        child: _Stat(
-                          label: 'Distance',
-                          value: Fmt.km(s.distanceM),
-                          unit: 'km',
-                        ),
-                      ),
-                      Expanded(
-                        child: _Stat(
-                          label: 'Pace',
-                          value: Fmt.pace(s.currentPace),
-                          unit: '/km',
-                        ),
-                      ),
-                    ],
-                  ),
+                        if (!s.indoor) ...[
+                          Expanded(
+                            child: _Stat(
+                              label: 'Distance',
+                              value: Fmt.km(s.distanceM),
+                              unit: 'km',
+                            ),
+                          ),
+                          Expanded(
+                            child: _Stat(
+                              label: 'Pace',
+                              value: Fmt.pace(s.currentPace),
+                              unit: '/km',
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
                   const Spacer(),
                   if (s.hasSensor && s.recovery == null && !paused)
                     RecoveryTestButton(controller: controller),
@@ -264,7 +268,13 @@ class _StatusRow extends StatelessWidget {
       spacing: AppSpacing.lg,
       runSpacing: AppSpacing.sm,
       alignment: WrapAlignment.center,
-      children: [item(gpsLabel, gpsColor), item(hrLabel, hrColor)],
+      children: [
+        if (state.indoor)
+          item('Treadmill', muted)
+        else
+          item(gpsLabel, gpsColor),
+        item(hrLabel, hrColor),
+      ],
     );
   }
 }

@@ -43,7 +43,7 @@ abstract final class Fmt {
   static const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
   /// "Morning run", "Evening run"… from the start time.
-  static String runTitle(DateTime start) {
+  static String runTitle(DateTime start, {bool indoor = false}) {
     final h = start.hour;
     final part = h >= 5 && h < 12
         ? 'Morning'
@@ -52,7 +52,7 @@ abstract final class Fmt {
         : h >= 17 && h < 21
         ? 'Evening'
         : 'Night';
-    return '$part run';
+    return indoor ? '$part treadmill run' : '$part run';
   }
 
   /// e.g. "Tue 3 Dec".

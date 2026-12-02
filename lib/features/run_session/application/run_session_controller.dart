@@ -59,9 +59,13 @@ class LiveRunState {
     this.zones,
     this.recovery,
     this.ghost,
+    this.indoor = false,
   });
 
   final RunPhase phase;
+
+  /// Treadmill run: no GPS, distance is entered at the end.
+  final bool indoor;
   final String? runId;
   final double distanceM;
   final Duration movingTime;
@@ -219,6 +223,7 @@ class RunSessionController {
   HrSourceKind? _hrSource;
 
   String? get _runId => state.value.runId;
+  bool _indoor = false;
 
   // ---------------------------------------------------------------- start
 
@@ -239,11 +244,13 @@ class RunSessionController {
     announcer.enabled = await _settings.getVoiceEnabled();
     unawaited(_voice.init());
 
+    _indoor = await _settings.getIndoor();
     final now = _clock();
-    final runId = await _recorder.createRun(now);
+    final runId = await _recorder.createRun(now, indoor: _indoor);
     _tracker = RunTracker(
       startedAt: now,
-      autoPauseEnabled: await _settings.getAutoPause(),
+      // On a treadmill you don't move across the ground: never auto-pause.
+      autoPauseEnabled: !_indoor && await _settings.getAutoPause(),
     );
     _ticks = 0;
     _gpsSeq = 0;
@@ -271,12 +278,17 @@ class RunSessionController {
       );
     }
 
-    _gpsSub = _location
-        .track(background: true)
-        .listen(
-          _onFix,
-          onError: (Object e) => _log.warning('GPS stream error: $e'),
-        );
+    _gpsSub = _indoor
+        ? _location.keepAlive().listen(
+            (_) {},
+            onError: (Object e) => _log.warning('Keep-alive error: $e'),
+          )
+        : _location
+              .track(background: true)
+              .listen(
+                _onFix,
+                onError: (Object e) => _log.warning('GPS stream error: $e'),
+              );
     _timer = _timerFactory(const Duration(seconds: 1), (_) => tick());
 
     state.value = LiveRunState(
@@ -285,6 +297,7 @@ class RunSessionController {
       hasSensor: _hr != null,
       sensor: _hr?.state ?? SensorState.idle,
       targetZone: _coach?.targetZone,
+      indoor: _indoor,
     );
     announcer.add(
       Announcement.of(
@@ -318,7 +331,8 @@ class RunSessionController {
     _intervalHrSum = 0;
     _intervalHrCount = 0;
     final picked = _ghostSettings.nextRunId;
-    if (picked != null) {
+    // No route on a treadmill: keep a picked ghost for the next outdoor run.
+    if (picked != null && !_indoor) {
       await _settings.setGhostNextRun(null);
       if (_ghostSettings.enabled) {
         _ghostDetectTried = true;
@@ -621,6 +635,7 @@ class RunSessionController {
       }
       _hrWasLive = live;
     }
+    if (_indoor) return;
     final gps = t.gpsQuality(now);
     final good = gps == GpsQuality.good;
     if (good && !_gpsWasGood && _announcedGpsLost) {
@@ -696,7 +711,11 @@ class RunSessionController {
     _publishFromTracker(phase: RunPhase.finished);
     announcer.add(
       Announcement.of(
-        Spoken.finishUtterance(metres: t.distanceM, moving: t.movingTime),
+        Spoken.finishUtterance(
+          metres: t.distanceM,
+          moving: t.movingTime,
+          withDistance: !_indoor,
+        ),
         priority: AnnouncementPriority.high,
       ),
     );
@@ -724,7 +743,11 @@ class RunSessionController {
   Future<void> _save() {
     final t = _tracker;
     final runId = _runId;
-    if (t == null || runId == null) return _saving;
+    // Once finished, the row is final (a treadmill distance may have been
+    // typed in since): never overwrite it with tracker totals.
+    if (t == null || runId == null || state.value.phase == RunPhase.finished) {
+      return _saving;
+    }
     final gps = List.of(_gpsBuffer);
     final hr = List.of(_hrBuffer);
     _gpsBuffer.clear();
@@ -807,6 +830,7 @@ class RunSessionController {
           ? ZoneStatus.unknown
           : (_coach?.status ?? ZoneStatus.unknown),
       zones: _zones,
+      indoor: prev.indoor,
       ghost: _ghostLabel == null
           ? null
           : GhostLive(

@@ -18,10 +18,14 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.defaults() : super(driftDatabase(name: 'zone_coach'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (m, from, to) async {
+      // v2: treadmill runs.
+      if (from < 2) await m.addColumn(runs, runs.indoor);
+    },
     beforeOpen: (details) async {
       // SQLite ignores foreign keys unless explicitly enabled.
       await customStatement('PRAGMA foreign_keys = ON');

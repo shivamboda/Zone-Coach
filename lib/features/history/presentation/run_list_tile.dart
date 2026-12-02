@@ -36,7 +36,9 @@ class RunListTile extends ConsumerWidget {
     final pace = Fmt.pace(
       Fmt.paceFrom(metres: run.distanceM, movingMs: run.movingTimeMs),
     );
-    final shape = ref.watch(runShapeProvider(run.id)).value;
+    final shape = run.indoor ? null : ref.watch(runShapeProvider(run.id)).value;
+    // A treadmill run before its distance is typed in: lead with time.
+    final noDistance = run.indoor && run.distanceM == 0;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Card(
@@ -57,7 +59,9 @@ class RunListTile extends ConsumerWidget {
                   child: shape != null && shape.length > 1
                       ? RouteShape(path: shape, strokeWidth: 2)
                       : Icon(
-                          Icons.directions_run_rounded,
+                          run.indoor
+                              ? Icons.home_rounded
+                              : Icons.directions_run_rounded,
                           color: theme.colorScheme.primary,
                         ),
                 ),
@@ -67,7 +71,7 @@ class RunListTile extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${Fmt.runTitle(run.startedAt)} · '
+                        '${Fmt.runTitle(run.startedAt, indoor: run.indoor)} · '
                         '${Fmt.shortDate(run.startedAt)}',
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: muted,
@@ -75,13 +79,17 @@ class RunListTile extends ConsumerWidget {
                         ),
                       ),
                       Text(
-                        '${Fmt.km(run.distanceM)} km',
+                        noDistance
+                            ? Fmt.duration(run.movingTimeMs)
+                            : '${Fmt.km(run.distanceM)} km',
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                       Text(
-                        '${Fmt.duration(run.movingTimeMs)} · $pace /km',
+                        noDistance
+                            ? 'Distance not added'
+                            : '${Fmt.duration(run.movingTimeMs)} · $pace /km',
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: muted,
                         ),

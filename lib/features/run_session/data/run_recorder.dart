@@ -60,13 +60,14 @@ class RunRecorder {
 
   final AppDatabase _db;
 
-  Future<String> createRun(DateTime startedAt) async {
+  Future<String> createRun(DateTime startedAt, {bool indoor = false}) async {
     final row = await _db
         .into(_db.runs)
         .insertReturning(
           RunsCompanion.insert(
             startedAt: startedAt,
             status: RunStatus.recording,
+            indoor: Value(indoor),
           ),
         );
     return row.id;
@@ -94,6 +95,15 @@ class RunRecorder {
         RunsCompanion(
           status: const Value(RunStatus.completed),
           endedAt: Value(endedAt),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+
+  /// Sets a treadmill run's distance (typed in from the treadmill display).
+  Future<void> setDistance(String runId, double metres) =>
+      (_db.update(_db.runs)..where((r) => r.id.equals(runId))).write(
+        RunsCompanion(
+          distanceM: Value(metres),
           updatedAt: Value(DateTime.now()),
         ),
       );

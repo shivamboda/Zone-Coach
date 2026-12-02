@@ -30,6 +30,13 @@ class FakeLocation implements LocationSource {
     return fixes.stream;
   }
 
+  bool keptAlive = false;
+  @override
+  Stream<LocationFix> keepAlive() {
+    keptAlive = true;
+    return fixes.stream;
+  }
+
   @override
   Future<void> openAppSettings() async {}
   @override
@@ -147,6 +154,36 @@ void main() {
     expect(await db.select(db.hrSamples).get(), hasLength(12));
     expect(c.state.value.phase, RunPhase.finished);
     expect(hr.started, isFalse);
+  });
+
+  test('treadmill run: no GPS, time and HR recorded, distance typed in', () async {
+    await settings.setIndoor(true);
+    c = build();
+    expect(await c.start(), StartProblem.none);
+    expect(c.state.value.indoor, isTrue);
+    expect(location.keptAlive, isTrue);
+    expect(location.background, isNull); // GPS tracking never started
+
+    for (var i = 1; i <= 10; i++) {
+      now = t0.add(Duration(seconds: i));
+      hr.emit(140, now);
+      await pumpEventQueue();
+      c.tick();
+    }
+    final id = await c.stop();
+    var run = await db.select(db.runs).getSingle();
+    expect(run.indoor, isTrue);
+    expect(run.distanceM, 0);
+    expect(run.movingTimeMs, 10000);
+    expect(run.avgHr, 140);
+    expect(await db.select(db.gpsPoints).get(), isEmpty);
+    expect(voice.spoken.last, 'Run finished. Time 10 seconds.');
+
+    // The runner types the treadmill distance; later saves must not undo it.
+    await RunRecorder(db).setDistance(id!, 1500);
+    await c.dispose();
+    run = await db.select(db.runs).getSingle();
+    expect(run.distanceM, 1500);
   });
 
   test('announces start and the first kilometre split', () async {

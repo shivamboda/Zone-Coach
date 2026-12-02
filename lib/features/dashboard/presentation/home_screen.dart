@@ -180,7 +180,9 @@ class _StartRunCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final sensor = ref.watch(savedSensorProvider).value;
     final zone = ref.watch(zoneSettingsProvider).value;
+    final indoor = ref.watch(indoorProvider).value ?? false;
     final details = [
+      if (indoor) 'Treadmill',
       if (zone != null && zone.coachOn) 'Zone ${zone.targetZone}',
       sensor?.name ?? 'No sensor',
     ].join(' · ');

@@ -18,6 +18,11 @@ abstract class LocationSource {
   /// notification; iOS: background location mode with the blue indicator).
   Stream<LocationFix> track({required bool background});
 
+  /// Treadmill runs: no GPS needed, but Android still needs a foreground
+  /// service to keep heart rate and voice alive with the screen locked.
+  /// A low-power location stream provides it; its fixes are ignored.
+  Stream<LocationFix> keepAlive();
+
   Future<void> openAppSettings();
   Future<void> openLocationSettings();
 }
@@ -53,6 +58,39 @@ class GeolocatorLocationSource implements LocationSource {
             speedMps: p.hasSpeed ? p.speed : null,
           ),
         );
+  }
+
+  @override
+  Stream<LocationFix> keepAlive() {
+    final LocationSettings settings;
+    if (!kIsWeb && Platform.isAndroid) {
+      settings = AndroidSettings(
+        accuracy: LocationAccuracy.lowest,
+        distanceFilter: 1000,
+        intervalDuration: const Duration(minutes: 5),
+        foregroundNotificationConfig: const ForegroundNotificationConfig(
+          notificationTitle: 'Zone Coach is recording your treadmill run',
+          notificationText:
+              'Heart rate and voice cues stay on while your screen is '
+              'locked.',
+          notificationChannelName: 'Run recording',
+          enableWakeLock: true,
+          setOngoing: true,
+        ),
+      );
+    } else {
+      // iOS keeps Bluetooth and audio alive through its own background
+      // modes; nothing to hold open.
+      return const Stream.empty();
+    }
+    return Geolocator.getPositionStream(locationSettings: settings).map(
+      (p) => LocationFix(
+        timestamp: p.timestamp,
+        latitude: p.latitude,
+        longitude: p.longitude,
+        accuracyM: p.accuracy,
+      ),
+    );
   }
 
   LocationSettings _settings(bool background) {
