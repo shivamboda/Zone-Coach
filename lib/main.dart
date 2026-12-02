@@ -9,6 +9,7 @@ import 'app/app.dart';
 import 'app/providers.dart';
 import 'core/database/app_database.dart';
 import 'core/logging/app_logger.dart';
+import 'features/ghostlap/data/route_repository.dart';
 
 final _log = Logger('main');
 
@@ -28,6 +29,11 @@ void main() {
       SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]),
     );
     final db = AppDatabase.defaults();
+    unawaited(
+      RouteRepository(db).backfillRoutes().catchError(
+        (Object e, StackTrace s) => _log.warning('Route backfill', e, s),
+      ),
+    );
     runApp(
       ProviderScope(
         overrides: [databaseProvider.overrideWithValue(db)],

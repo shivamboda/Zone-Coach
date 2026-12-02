@@ -24,7 +24,8 @@ class RecoveryScreen extends ConsumerStatefulWidget {
 }
 
 class _RecoveryScreenState extends ConsumerState<RecoveryScreen> {
-  RecoveryMode _mode = RecoveryMode.passive;
+  /// Null until the user picks a tab: then the type of the latest test.
+  RecoveryMode? _picked;
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +38,8 @@ class _RecoveryScreenState extends ConsumerState<RecoveryScreen> {
         error: (e, _) => ErrorState(message: '$e'),
         data: (all) {
           if (all.isEmpty) return const _Empty();
-          final ofMode = all.where((s) => s.mode == _mode).toList();
+          final mode = _picked ?? all.first.mode;
+          final ofMode = all.where((s) => s.mode == mode).toList();
           final complete = ofMode
               .where((s) => s.status == RecoveryStatus.complete)
               .toList();
@@ -62,15 +64,15 @@ class _RecoveryScreenState extends ConsumerState<RecoveryScreen> {
                     icon: Icon(Icons.directions_walk_rounded),
                   ),
                 ],
-                selected: {_mode},
-                onSelectionChanged: (s) => setState(() => _mode = s.first),
+                selected: {mode},
+                onSelectionChanged: (s) => setState(() => _picked = s.first),
               ),
               const SizedBox(height: AppSpacing.md),
               if (complete.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(AppSpacing.lg),
                   child: Text(
-                    'No complete ${_mode.name} tests yet.',
+                    'No complete ${mode.name} tests yet.',
                     textAlign: TextAlign.center,
                   ),
                 )
@@ -85,8 +87,11 @@ class _RecoveryScreenState extends ConsumerState<RecoveryScreen> {
                     child: _TrendChart(sessions: complete.reversed.toList()),
                   ),
                 ],
-                const SizedBox(height: AppSpacing.md),
-                _Periods(complete: complete, now: now),
+                // Averages only say something once there are two tests.
+                if (complete.length >= 2) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  _Periods(complete: complete, now: now),
+                ],
               ],
               const SizedBox(height: AppSpacing.lg),
               Text('All tests', style: Theme.of(context).textTheme.titleLarge),

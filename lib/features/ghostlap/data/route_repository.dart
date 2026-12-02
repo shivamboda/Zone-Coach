@@ -9,10 +9,14 @@ import '../domain/route_geometry.dart';
 
 /// A GhostLap route together with summary stats.
 class RouteWithCount {
-  const RouteWithCount(this.route, this.runCount, {this.bestTimeMs});
+  const RouteWithCount(this.route, this.runCount, {this.bestPaceSecPerKm});
   final RunRoute route;
   final int runCount;
-  final int? bestTimeMs;
+
+  /// Fastest average pace on this route. Pace, not finish time, because
+  /// runs on one route can differ in length (an extra section, a skipped
+  /// corner).
+  final double? bestPaceSecPerKm;
 }
 
 /// Which previous run to race.
@@ -25,9 +29,46 @@ class RouteRepository {
   final _log = Logger('Routes');
   static const _rules = RouteMatchRules();
 
+  /// Average moving pace in seconds per km (ms per metre is the same
+  /// number).
+  static Expression<double> _pace($RunsTable r) =>
+      r.movingTimeMs.cast<double>() / r.distanceM;
+
+  static const _backfillKey = 'routes_matched_v2';
+
+  /// One-off: match runs saved before the route rules were relaxed, so
+  /// earlier loops of different lengths get linked. Oldest first, so
+  /// later runs join the routes earlier ones create.
+  Future<void> backfillRoutes() async {
+    final done = await (_db.select(
+      _db.appSettings,
+    )..where((s) => s.key.equals(_backfillKey))).getSingleOrNull();
+    if (done != null) return;
+    final runs =
+        await (_db.select(_db.runs)
+              ..where(
+                (r) =>
+                    r.routeId.isNull() &
+                    r.status.equalsValue(RunStatus.completed) &
+                    r.deletedAt.isNull(),
+              )
+              ..orderBy([(r) => OrderingTerm.asc(r.startedAt)]))
+            .get();
+    for (final r in runs) {
+      // An earlier iteration may already have put this run on a route.
+      final fresh = await getRun(r.id);
+      if (fresh?.routeId == null) await assignRoute(r.id);
+    }
+    await _db
+        .into(_db.appSettings)
+        .insertOnConflictUpdate(
+          AppSettingsCompanion.insert(key: _backfillKey, value: 'done'),
+        );
+  }
+
   Stream<List<RouteWithCount>> watchRoutes() {
     final count = _db.runs.id.count();
-    final best = _db.runs.elapsedTimeMs.min();
+    final best = _pace(_db.runs).min();
     final q =
         _db.select(_db.routes).join([
             leftOuterJoin(
@@ -47,7 +88,7 @@ class RouteRepository {
           RouteWithCount(
             row.readTable(_db.routes),
             row.read(count) ?? 0,
-            bestTimeMs: row.read(best),
+            bestPaceSecPerKm: row.read(best),
           ),
       ],
     );
@@ -56,7 +97,7 @@ class RouteRepository {
   Future<RunRoute?> getRoute(String id) =>
       (_db.select(_db.routes)..where((r) => r.id.equals(id))).getSingleOrNull();
 
-  /// Completed runs on a route, fastest first.
+  /// Completed runs on a route, fastest average pace first.
   Stream<List<Run>> watchAttempts(String routeId) =>
       (_db.select(_db.runs)
             ..where(
@@ -65,7 +106,7 @@ class RouteRepository {
                   r.status.equalsValue(RunStatus.completed) &
                   r.deletedAt.isNull(),
             )
-            ..orderBy([(r) => OrderingTerm.asc(r.elapsedTimeMs)]))
+            ..orderBy([(r) => OrderingTerm.asc(_pace(r))]))
           .watch();
 
   Future<void> rename(String routeId, String name) =>
@@ -107,7 +148,7 @@ class RouteRepository {
                     r.deletedAt.isNull() &
                     r.distanceM.isBetweenValues(
                       run.distanceM * (1 - _rules.maxLengthDiff),
-                      run.distanceM * (1 + _rules.maxLengthDiff),
+                      run.distanceM / (1 - _rules.maxLengthDiff),
                     ),
               )
               ..orderBy([(r) => OrderingTerm.desc(r.startedAt)]))
@@ -215,7 +256,7 @@ class RouteRepository {
             )
             ..orderBy([
               choice == GhostChoice.best
-                  ? (r) => OrderingTerm.asc(r.elapsedTimeMs)
+                  ? (r) => OrderingTerm.asc(_pace(r))
                   : (r) => OrderingTerm.desc(r.startedAt),
             ])
             ..limit(1))

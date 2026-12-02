@@ -50,6 +50,11 @@ void main() {
       expect(sameRoute(loop(), loop(), lengthA: 2000, lengthB: 4000), isFalse);
     });
 
+    test('same loop with an extra section (1.6 vs 2.0 km) matches', () {
+      // Real case: same park loop, one run added a stretch.
+      expect(sameRoute(loop(), loop(), lengthA: 1600, lengthB: 2030), isTrue);
+    });
+
     test('same loop shifted 20 m (other side of the road) still matches', () {
       expect(sameRoute(loop(), loop(eastShiftM: 20)), isTrue);
     });

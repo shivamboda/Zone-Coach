@@ -102,10 +102,10 @@ class _RouteCard extends ConsumerWidget {
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
-                      if (item.bestTimeMs != null) ...[
+                      if (item.bestPaceSecPerKm != null) ...[
                         const SizedBox(height: AppSpacing.xs),
                         StatusBadge(
-                          label: 'BEST ${Fmt.duration(item.bestTimeMs!)}',
+                          label: 'BEST ${Fmt.pace(item.bestPaceSecPerKm)} /KM',
                           color: theme.colorScheme.primary,
                         ),
                       ],

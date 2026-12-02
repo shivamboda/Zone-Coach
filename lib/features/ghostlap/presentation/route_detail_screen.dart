@@ -93,12 +93,13 @@ class RouteDetailScreen extends ConsumerWidget {
                   child: Text('${i + 1}'),
                 ),
                 title: Text(
-                  Fmt.duration(attempts[i].elapsedTimeMs),
+                  '${Fmt.pace(_paceOf(attempts[i]))} /km',
                   style: theme.textTheme.titleMedium,
                 ),
                 subtitle: Text(
                   '${Fmt.shortDate(attempts[i].startedAt)} · '
-                  '${Fmt.km(attempts[i].distanceM)} km'
+                  '${Fmt.km(attempts[i].distanceM)} km · '
+                  '${Fmt.duration(attempts[i].movingTimeMs)}'
                   '${attempts[i].avgHr == null ? '' : ' · ${attempts[i].avgHr} bpm'}',
                 ),
                 trailing: i == 0
@@ -155,8 +156,10 @@ class RouteDetailScreen extends ConsumerWidget {
   }
 }
 
-/// Finish time per attempt, oldest → newest. Lower is faster; the best run
-/// is a volt dot.
+double _paceOf(Run r) => r.movingTimeMs / r.distanceM;
+
+/// Average pace per attempt, oldest → newest. Lower is faster; the best
+/// run is a volt dot.
 class _ProgressChart extends StatelessWidget {
   const _ProgressChart({required this.attempts});
   final List<Run> attempts;
@@ -166,7 +169,7 @@ class _ProgressChart extends StatelessWidget {
     final theme = Theme.of(context);
     final byDate = [...attempts]
       ..sort((a, b) => a.startedAt.compareTo(b.startedAt));
-    final mins = [for (final r in byDate) r.elapsedTimeMs / 60000];
+    final mins = [for (final r in byDate) _paceOf(r) / 60];
     final best = mins.reduce((a, b) => a < b ? a : b);
     final lo = mins.reduce((a, b) => a < b ? a : b);
     final hi = mins.reduce((a, b) => a > b ? a : b);
@@ -216,7 +219,7 @@ class _ProgressChart extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
-          'Finish time · lower is faster',
+          'Pace · lower is faster',
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),

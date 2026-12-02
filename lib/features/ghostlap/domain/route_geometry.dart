@@ -111,14 +111,17 @@ double overlapFraction(
 class RouteMatchRules {
   const RouteMatchRules({
     this.maxStartGapM = 150,
-    this.maxLengthDiff = 0.15,
+    this.maxLengthDiff = 0.4,
     this.corridorM = 35,
     this.minOverlap = 0.85,
   });
 
   final double maxStartGapM;
 
-  /// Allowed difference in total length, as a fraction (0.15 = ±15 %).
+  /// Allowed difference in total length, as a fraction of the longer run
+  /// (0.4: the shorter run is at least 60 % of the longer). Generous on
+  /// purpose: on a loop you often add or skip a section. The two-way
+  /// overlap check below is what proves it is the same course.
   final double maxLengthDiff;
   final double corridorM;
 
