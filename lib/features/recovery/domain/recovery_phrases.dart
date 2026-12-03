@@ -39,7 +39,7 @@ abstract final class RecoveryPhrases {
               VoicePhrases.drop1Key(drop60),
               VoicePhrases.drop2Key(drop120),
             ]
-          : const [],
+          : ['rec_see_app'],
     );
   }
 }

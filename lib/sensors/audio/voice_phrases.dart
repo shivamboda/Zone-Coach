@@ -20,7 +20,7 @@ class Utterance {
 abstract final class VoicePhrases {
   // ---- ranges covered by clips (outside them, TTS fallback) ----
   static const maxKm = 100;
-  static const paceMinutes = (2, 20);
+  static const paceMinutes = (2, 30); // walking pace included
   static const hrRange = (30, 230);
   static const maxDistanceTenths = 600; // 60.0 km
   static const maxHours = 5;
@@ -60,6 +60,7 @@ abstract final class VoicePhrases {
     'rec_incomplete':
         'Recovery test incomplete. The heart rate signal dropped out.',
     'rec_cancelled': 'Recovery test cancelled.',
+    'rec_see_app': 'Recovery test complete. Check the app for your result.',
   };
   static const maxDrop60 = 90;
   static const maxDrop120 = 120;
@@ -74,13 +75,23 @@ abstract final class VoicePhrases {
     'ghost_racing_best': 'Racing your best time on this route.',
     'ghost_racing_earlier': 'Racing your ghost from an earlier run.',
     'ghost_pb': 'New personal best on this route!',
+    'ghost_far_ahead': 'You\'re well ahead of your ghost.',
+    'ghost_far_behind': 'You\'re well behind your ghost today.',
   };
   static const weekdays = [
     'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', //
     'sunday',
   ];
-  static const maxGhostGapS = 300;
-  static const maxGhostHrDiff = 40;
+
+  /// Exact gaps up to this many seconds ("2 minutes 23 seconds").
+  static const maxGhostGapS = 299;
+
+  /// Beyond that, whole minutes ("about 6 minutes") up to this many;
+  /// further still, "well ahead / behind".
+  static const maxGhostGapMin = 90;
+  static const maxGhostHrDiff = 120;
+  static String ghostAheadMinKey(int m) => 'ghost_ahead_min_$m';
+  static String ghostBehindMinKey(int m) => 'ghost_behind_min_$m';
   static String ghostAheadKey(int s) => 'ghost_ahead_$s';
   static String ghostBehindKey(int s) => 'ghost_behind_$s';
   static String ghostHrLowerKey(int n) => 'ghost_hr_lower_$n';
@@ -93,7 +104,8 @@ abstract final class VoicePhrases {
   static String zoneStreakKey(int minutes) => 'zone_streak_$minutes';
 
   /// Praise is given every 5 minutes, up to an hour.
-  static const streakMinutes = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60];
+  static final streakMinutes = [for (var m = 5; m <= 240; m += 5) m];
+  static const zoneStreakLongKey = 'zone_streak_long';
 
   // ---- keys ----
   static String kmKey(int n) => 'km_$n';
@@ -107,10 +119,17 @@ abstract final class VoicePhrases {
   /// Every clip key → the exact text the voice model should say.
   static Map<String, String> catalogue() {
     final c = <String, String>{...fixed, ...recoveryFixed, ...ghostFixed};
+    c[zoneStreakLongKey] = 'Great work. Still in your target zone.';
     for (var s = 1; s <= maxGhostGapS; s++) {
-      final secs = '${words(s)} ${s == 1 ? 'second' : 'seconds'}';
+      final secs = gapWords(s);
       c[ghostAheadKey(s)] = 'You\'re $secs ahead of your ghost.';
       c[ghostBehindKey(s)] = 'You\'re $secs behind your ghost.';
+    }
+    for (var m = 5; m <= maxGhostGapMin; m++) {
+      c[ghostAheadMinKey(m)] =
+          'You\'re about ${words(m)} minutes ahead of your ghost.';
+      c[ghostBehindMinKey(m)] =
+          'You\'re about ${words(m)} minutes behind your ghost.';
     }
     for (var n = 1; n <= maxGhostHrDiff; n++) {
       final beats = '${words(n)} ${n == 1 ? 'beat' : 'beats'}';
@@ -171,6 +190,16 @@ abstract final class VoicePhrases {
   }
 
   // ---- spoken-number helpers (what runners actually say) ----
+
+  /// "forty seconds", "one minute", "two minutes twenty-three seconds".
+  static String gapWords(int s) {
+    if (s < 60) return '${words(s)} ${s == 1 ? 'second' : 'seconds'}';
+    final m = s ~/ 60;
+    final r = s % 60;
+    final mins = '${words(m)} ${m == 1 ? 'minute' : 'minutes'}';
+    if (r == 0) return mins;
+    return '$mins ${words(r)} ${r == 1 ? 'second' : 'seconds'}';
+  }
 
   static const _ones = [
     'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', //

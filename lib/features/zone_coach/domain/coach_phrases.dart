@@ -22,11 +22,13 @@ abstract final class CoachPhrases {
       'Back in zone $zone. Keep it steady.',
       [VoicePhrases.zoneBackKey(zone)],
     ),
-    InZoneStreak(:final minutes) => Utterance(
-      'Great work. $minutes minutes in your target zone.',
+    InZoneStreak(:final minutes) =>
       VoicePhrases.streakMinutes.contains(minutes)
-          ? [VoicePhrases.zoneStreakKey(minutes)]
-          : const [],
-    ),
+          ? Utterance('Great work. $minutes minutes in your target zone.', [
+              VoicePhrases.zoneStreakKey(minutes),
+            ])
+          : Utterance('Great work. Still in your target zone.', [
+              VoicePhrases.zoneStreakLongKey,
+            ]),
   };
 }

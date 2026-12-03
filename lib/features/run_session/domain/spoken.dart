@@ -66,22 +66,14 @@ abstract final class Spoken {
     final s = secs % 60;
     final (minM, maxM) = VoicePhrases.paceMinutes;
     final (minHr, maxHr) = VoicePhrases.hrRange;
-    final ok =
-        km >= 1 &&
-        km <= VoicePhrases.maxKm &&
-        m >= minM &&
-        m <= maxM &&
-        (avgHr == null || (avgHr >= minHr && avgHr <= maxHr));
-    return Utterance(
-      text,
-      ok
-          ? [
-              VoicePhrases.kmKey(km),
-              VoicePhrases.splitKey(m, s),
-              if (avgHr != null) VoicePhrases.hrKey(avgHr),
-            ]
-          : const [],
-    );
+    // Each part is spoken only if its clip exists; nothing falls back to
+    // another voice.
+    return Utterance(text, [
+      if (km >= 1 && km <= VoicePhrases.maxKm) VoicePhrases.kmKey(km),
+      if (m >= minM && m <= maxM) VoicePhrases.splitKey(m, s),
+      if (avgHr != null && avgHr >= minHr && avgHr <= maxHr)
+        VoicePhrases.hrKey(avgHr),
+    ]);
   }
 
   /// "Run finished. 5.6 kilometres. Time 25 minutes." Time is rounded down
@@ -111,16 +103,16 @@ abstract final class Spoken {
     }
     if (!withDistance) {
       return Utterance('Run finished. Time $timeText.', [
-        if (timeKey != null) ...['run_finished', timeKey],
+        'run_finished',
+        ?timeKey,
       ]);
     }
     final text = 'Run finished. ${distance(metres)}. Time $timeText.';
-    final ok = tenths <= VoicePhrases.maxDistanceTenths && timeKey != null;
-    return Utterance(
-      text,
-      ok
-          ? ['run_finished', VoicePhrases.distanceKey(tenths), timeKey]
-          : const [],
-    );
+    return Utterance(text, [
+      'run_finished',
+      if (tenths <= VoicePhrases.maxDistanceTenths)
+        VoicePhrases.distanceKey(tenths),
+      ?timeKey,
+    ]);
   }
 }

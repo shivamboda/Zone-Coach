@@ -12,7 +12,6 @@ import '../features/run_session/data/run_recorder.dart';
 import '../features/settings/data/settings_repository.dart';
 import '../sensors/audio/announcement_queue.dart';
 import '../sensors/audio/natural_voice_output.dart';
-import '../sensors/audio/tts_voice_output.dart';
 import '../sensors/heart_rate/ble/ble_heart_rate_provider.dart';
 import '../sensors/heart_rate/ble/ble_scanner.dart';
 import '../sensors/heart_rate/simulated_heart_rate_provider.dart';
@@ -75,7 +74,7 @@ final locationSourceProvider = Provider<LocationSource>(
 /// Natural pre-recorded voice, with the phone's TTS as automatic backup.
 /// Everything a run says goes through this.
 final voiceOutputProvider = Provider<VoiceOutput>(
-  (ref) => NaturalVoiceOutput(fallback: TtsVoiceOutput()),
+  (ref) => NaturalVoiceOutput(),
 );
 final bleScannerProvider = Provider((ref) => BleScanner());
 

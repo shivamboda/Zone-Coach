@@ -52,7 +52,7 @@ Decisions and open questions: [DECISIONS.md](DECISIONS.md). Progress: [DEVELOPME
 Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Voice
-Run announcements use a natural voice pre-rendered with the open-source [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) model (Apache-2.0), via [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx). Only the small audio clips ship with the app; the model runs on a developer PC. To add phrases or a different voice, see [`tools/voice_pack/generate.py`](tools/voice_pack/generate.py). Anything without a clip falls back to the phone's own text-to-speech.
+Run announcements use a natural voice pre-rendered with the open-source [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) model (Apache-2.0), via [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx). Only the small audio clips ship with the app; the model runs on a developer PC. To add phrases or a different voice, see [`tools/voice_pack/generate.py`](tools/voice_pack/generate.py). The app has no other voice: every announcement is built from clips, and a test checks that every phrase, across all realistic numbers, has one.
 
 ## Licence
 [MIT](LICENSE). Not affiliated with Google or Fitbit. Fitbit is a trademark of Google LLC.

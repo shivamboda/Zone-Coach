@@ -31,8 +31,9 @@ void main() {
   });
 
   test('catalogue size stays reasonable (app download size)', () {
-    // ~3,400 clips ≈ 20 MB. Raise deliberately if new features need more.
-    expect(catalogue.length, inInclusiveRange(2000, 4000));
+    // ~4,400 clips ≈ 27 MB (walking paces, long ghost gaps, big heart-rate
+    // differences). Raise deliberately if new features need more.
+    expect(catalogue.length, inInclusiveRange(2000, 5000));
   });
 
   group('every clip an announcement asks for exists', () {
@@ -77,14 +78,13 @@ void main() {
       }
     });
 
-    test('out-of-range values fall back to phone TTS (no clips)', () {
-      // 1:30/km pace is outside the recorded range.
+    test('an out-of-range part is left out, never read by another voice', () {
+      // 1:30/km pace is outside the recorded range: only the km is said.
       final u = Spoken.splitUtterance(
         km: 1,
         duration: const Duration(seconds: 90),
       );
-      expect(u.clips, isEmpty);
-      expect(u.text, isNotEmpty);
+      expect(u.clips, ['km_1']);
     });
   });
 }

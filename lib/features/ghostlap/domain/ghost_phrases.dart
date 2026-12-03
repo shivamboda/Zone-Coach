@@ -26,7 +26,10 @@ abstract final class GhostPhrases {
     return _f('ghost_racing_earlier');
   }
 
-  /// The comparison, filtered by what the user wants to hear.
+  /// The comparison, filtered by what the user wants to hear. Always made
+  /// of natural-voice clips: exact up to 5 minutes, then whole minutes, then
+  /// "well ahead/behind". Heart-rate differences beyond the recorded range
+  /// are left out rather than spoken another way.
   static Utterance comparison(
     GhostComparison c, {
     bool includeGap = true,
@@ -34,56 +37,66 @@ abstract final class GhostPhrases {
   }) {
     final texts = <String>[];
     final clips = <String>[];
-    var allClips = true;
 
     if (includeGap) {
       final s = c.gapSeconds;
-      if (s.abs() <= 1) {
+      final n = s.abs();
+      final ahead = s > 0;
+      if (n <= 1) {
         texts.add('Level with your ghost.');
         clips.add('ghost_level');
-      } else {
-        final n = s.abs();
-        final ahead = s > 0;
+      } else if (n <= VoicePhrases.maxGhostGapS) {
         texts.add(
-          'You\'re $n seconds ${ahead ? 'ahead of' : 'behind'} your ghost.',
+          'You\'re ${VoicePhrases.gapWords(n)} '
+          '${ahead ? 'ahead of' : 'behind'} your ghost.',
         );
-        if (n <= VoicePhrases.maxGhostGapS) {
+        clips.add(
+          ahead
+              ? VoicePhrases.ghostAheadKey(n)
+              : VoicePhrases.ghostBehindKey(n),
+        );
+      } else {
+        final m = (n / 60).round();
+        if (m <= VoicePhrases.maxGhostGapMin) {
+          texts.add(
+            'You\'re about $m minutes ${ahead ? 'ahead of' : 'behind'} '
+            'your ghost.',
+          );
           clips.add(
             ahead
-                ? VoicePhrases.ghostAheadKey(n)
-                : VoicePhrases.ghostBehindKey(n),
+                ? VoicePhrases.ghostAheadMinKey(m)
+                : VoicePhrases.ghostBehindMinKey(m),
           );
         } else {
-          allClips = false;
+          final key = ahead ? 'ghost_far_ahead' : 'ghost_far_behind';
+          texts.add(VoicePhrases.ghostFixed[key]!);
+          clips.add(key);
         }
-        if (!ahead && n >= 10) {
-          texts.add('Pick it up!');
-          clips.add('ghost_pick_up');
-        }
+      }
+      // Only push when the ghost is catchable; minutes behind, it just nags.
+      if (!ahead && n >= 10 && n <= 120) {
+        texts.add('Pick it up!');
+        clips.add('ghost_pick_up');
       }
     }
 
     final hr = c.hrDiff;
     if (includeHr && hr != null) {
+      final n = hr.abs();
       if (hr == 0) {
         texts.add('Same heart rate as last time.');
         clips.add('ghost_hr_same');
-      } else {
-        final n = hr.abs();
+      } else if (n <= VoicePhrases.maxGhostHrDiff) {
         texts.add(
           'And your heart rate is $n beats ${hr < 0 ? 'lower' : 'higher'}.',
         );
-        if (n <= VoicePhrases.maxGhostHrDiff) {
-          clips.add(
-            hr < 0
-                ? VoicePhrases.ghostHrLowerKey(n)
-                : VoicePhrases.ghostHrHigherKey(n),
-          );
-        } else {
-          allClips = false;
-        }
+        clips.add(
+          hr < 0
+              ? VoicePhrases.ghostHrLowerKey(n)
+              : VoicePhrases.ghostHrHigherKey(n),
+        );
       }
     }
-    return Utterance(texts.join(' '), allClips ? clips : const []);
+    return Utterance(texts.join(' '), clips);
   }
 }

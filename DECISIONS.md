@@ -21,6 +21,7 @@
 | D16 | 2026-12-02 | GhostLap routes: same start and two-way path overlap of at least 85 %; lengths may differ by up to 40 %. "Best" means best average pace. | A real loop run (1.6 vs 2.0 km, same streets) was rejected by the old ±15 % rule. Pace stays comparable when one run adds a section. |
 | D17 | 2026-12-02 | Treadmill runs: no GPS; distance typed in from the treadmill display at the end. A low-power location stream keeps the Android foreground service alive. | Accurate without step-counter guesswork. Reuses the proven keep-alive with no new dependency. A step-based live estimate can come later. |
 | D18 | 2026-12-02 | Zone Coach above-zone reminders adapt: "coming down, hold this pace" when HR has dropped 3+ bpm since the last cue and is still falling; "try walking for a minute" once per spell after 2 min above without coming down. The first cue says to give it a minute. | Runner feedback: repeated "slow down" every 60 s gave no sign that slowing was working, and heart rate lags effort by 30 s to 2 min. |
+| D19 | 2026-12-03 | One voice only: the phone TTS fallback and `flutter_tts` are removed (supersedes the fallback in D13). Every phrase is built from clips; out-of-range parts are left out. Ghost gaps: exact to 4:59, then "about N minutes" to 90, then "well ahead/behind". "Pick it up!" only when 10 s to 2 min behind. | On a walk, a 46 bpm difference had no clip and the whole sentence switched to the robotic voice, which startled the runner. ~4,400 clips, ~27 MB. |
 
 ## Open questions
 | ID | Question | Needed by |

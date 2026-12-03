@@ -1,5 +1,9 @@
 # Development Log
 
+## 2026-12-03 — Walk review, one natural voice
+- 2 Dec walk (0.8 km, 10 min, zone 2 target): coach gave two "pick it up" cues while walking below zone, "ease off" when a jog took HR to 154, then "coming down" and "back in zone 2" at 6:21. Behaved as designed.
+- GhostLap auto-raced the 6:22/km run: 143 s, 198 s and 288 s behind. At 750 m the HR difference (46 bpm) had no clip, so the sentence used the phone's robotic TTS. Fixed by D19: TTS removed, clips for long gaps and HR differences up to 120, walking paces to 30 min/km, coverage test over all phrase builders.
+
 ## 2026-12-02 — First real-run review, GhostLap fix, treadmill mode
 - Reviewed the 1 Dec run over USB: HR every second (gaps only during manual pauses), GPS ~6 m, active recovery test complete (176 → 158 → 136).
 - Bug: GhostLap never linked two runs of the same loop (1.6 vs 2.0 km) because of the ±15 % length rule. Relaxed (D16), best = pace, one-off backfill links older runs.
