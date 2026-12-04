@@ -43,7 +43,7 @@ abstract final class VoicePhrases {
         'Still above your zone. Slow down and relax your '
         'breathing.',
     'zone_coming_down': 'Heart rate is coming down. Hold this pace.',
-    'zone_try_walking': 'Still above your zone. Try walking for a minute.',
+    'zone_try_walking': 'Time for a walk break. Walk for a minute and let your heart rate settle.',
     'zone_below': 'Below your zone. Pick it up a little.',
     'zone_still_below': 'Still below your zone. Push a little harder.',
   };

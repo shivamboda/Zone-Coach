@@ -6,14 +6,12 @@ import 'package:logging/logging.dart';
 import 'voice_phrases.dart';
 
 /// Something that can say a sentence out loud. The real one plays the
-/// natural pre-recorded clips (falling back to the phone's TTS); tests use a
-/// fake that records the sentences.
+/// natural pre-recorded clips; tests use a fake that records the sentences.
 abstract class VoiceOutput {
   Future<void> init();
 
-  /// Completes when the sentence has finished playing. When [clips] are
-  /// given and all available, the natural pre-recorded voice plays them;
-  /// otherwise [text] is spoken by the phone's text-to-speech.
+  /// Completes when the sentence has finished playing. [clips] are the
+  /// recorded pieces to play; [text] is for logs.
   Future<void> speak(String text, {List<String> clips = const []});
   Future<void> stop();
 }
@@ -54,11 +52,23 @@ class AnnouncementQueue {
     this._voice, {
     DateTime Function()? clock,
     this.maxWait = const Duration(seconds: 20),
+    this.maxSpeak = const Duration(seconds: 25),
   }) : _clock = clock ?? DateTime.now;
 
   final VoiceOutput _voice;
   final DateTime Function() _clock;
   final Duration maxWait;
+
+  /// Longest one announcement may take (the longest sentences run ~8 s).
+  /// If playback stalls (another app grabbing the audio mid-clip, say), the
+  /// queue stops it and moves on rather than going silent for the rest of
+  /// the run.
+  final Duration maxSpeak;
+
+  /// Receives one line per announcement: said, replaced, dropped as stale,
+  /// timed out, or failed. The run controller writes these to the run's cue
+  /// log so a run can be reviewed afterwards.
+  void Function(String line)? onLog;
   final _log = Logger('AnnouncementQueue');
 
   final _pending = ListQueue<(Announcement, DateTime)>();
@@ -66,8 +76,17 @@ class AnnouncementQueue {
   bool enabled = true;
 
   void add(Announcement a) {
-    if (!enabled) return;
-    if (a.key != null) _pending.removeWhere((p) => p.$1.key == a.key);
+    if (!enabled) {
+      onLog?.call('muted     ${a.text}');
+      return;
+    }
+    if (a.key != null) {
+      _pending.removeWhere((p) {
+        final same = p.$1.key == a.key;
+        if (same) onLog?.call('replaced  ${p.$1.text}');
+        return same;
+      });
+    }
     _pending.add((a, _clock()));
     unawaited(_drain());
   }
@@ -81,10 +100,18 @@ class AnnouncementQueue {
       while (_pending.isNotEmpty) {
         final next = _takeNext();
         if (next == null) break;
+        onLog?.call('said      ${next.text}');
         try {
-          await _voice.speak(next.text, clips: next.clips);
+          await _voice.speak(next.text, clips: next.clips).timeout(maxSpeak);
+        } on TimeoutException {
+          _log.warning('Speech stalled, skipped: "${next.text}"');
+          onLog?.call('stalled   ${next.text}');
+          try {
+            await _voice.stop();
+          } catch (_) {}
         } catch (e, st) {
           _log.warning('Speech failed', e, st);
+          onLog?.call('failed    ${next.text}');
         }
       }
     } finally {
@@ -95,11 +122,13 @@ class AnnouncementQueue {
   Announcement? _takeNext() {
     final now = _clock();
     // Drop anything that waited too long to still be relevant (except high).
-    _pending.removeWhere(
-      (p) =>
+    _pending.removeWhere((p) {
+      final stale =
           p.$1.priority != AnnouncementPriority.high &&
-          now.difference(p.$2) > maxWait,
-    );
+          now.difference(p.$2) > maxWait;
+      if (stale) onLog?.call('dropped   ${p.$1.text}');
+      return stale;
+    });
     if (_pending.isEmpty) return null;
     var best = _pending.first;
     for (final p in _pending) {

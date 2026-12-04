@@ -9,6 +9,7 @@ import 'package:logging/logging.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../sensors/audio/announcement_queue.dart';
+import '../../../sensors/audio/cue_log.dart';
 import '../../../sensors/heart_rate/heart_rate_provider.dart';
 import '../../../sensors/location/location_fix.dart';
 import '../../../sensors/location/location_source.dart';
@@ -160,6 +161,7 @@ class RunSessionController {
     DateTime Function()? clock,
     PeriodicTimerFactory? timerFactory,
     this.saveEvery = 5,
+    this.keepCueLog = false,
   }) : _location = location,
        _recorder = recorder,
        _settings = settings,
@@ -182,6 +184,11 @@ class RunSessionController {
 
   /// Ticks (seconds) between database saves.
   final int saveEvery;
+
+  /// Write a [CueLog] for each run (off in tests: it needs real storage).
+  final bool keepCueLog;
+  CueLog? _cueLog;
+  DateTime? _startedAt;
 
   final _log = Logger('RunSession');
   late final AnnouncementQueue announcer;
@@ -247,6 +254,13 @@ class RunSessionController {
     _indoor = await _settings.getIndoor();
     final now = _clock();
     final runId = await _recorder.createRun(now, indoor: _indoor);
+    _startedAt = now;
+    _cueLog = keepCueLog ? await CueLog.open(runId) : null;
+    announcer.onLog = _cueLog == null ? null : _cue;
+    _cue(
+      'start     ${_indoor ? 'treadmill' : 'outdoor'}'
+      '${announcer.enabled ? '' : ', voice off'}',
+    );
     _tracker = RunTracker(
       startedAt: now,
       // On a treadmill you don't move across the ground: never auto-pause.
@@ -495,6 +509,13 @@ class RunSessionController {
     final coach = _coach;
     if (coach != null) {
       final events = coach.addSample(s.bpm, s.timestamp);
+      for (final e in events) {
+        _cue(
+          'coach     ${CoachPhrases.forEvent(e).text} '
+          '(smoothed ${coach.smoothedBpm?.round()})'
+          '${_recovery != null ? ' [muted: recovery test]' : ''}',
+        );
+      }
       // Heart rate is *meant* to fall during a recovery test: no zone cues.
       if (_recovery != null) return;
       for (final e in events) {
@@ -728,6 +749,7 @@ class RunSessionController {
     final runId = _runId;
     if (runId == null || state.value.phase != RunPhase.finished) return;
     await _recorder.delete(runId);
+    if (keepCueLog) await CueLog.delete(runId);
     reset();
   }
 
@@ -739,6 +761,19 @@ class RunSessionController {
   }
 
   // ------------------------------------------------------------ internals
+
+  /// One line in the run's cue log: run time, latest heart rate, event.
+  void _cue(String line) {
+    final log = _cueLog;
+    final start = _startedAt;
+    if (log == null || start == null) return;
+    final t = _clock().difference(start).inSeconds;
+    final mmss =
+        '${(t ~/ 60).toString().padLeft(2, '0')}:'
+        '${(t % 60).toString().padLeft(2, '0')}';
+    final hr = _tracker?.lastHr?.bpm;
+    log.write('$mmss  hr ${hr?.toString().padLeft(3) ?? '  -'}  $line');
+  }
 
   Future<void> _save() {
     final t = _tracker;

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zone_coach/features/run_session/domain/spoken.dart';
 import 'package:zone_coach/sensors/audio/announcement_queue.dart';
@@ -100,6 +101,41 @@ void main() {
       v.gate!.complete();
       await pumpEventQueue();
       expect(v.spoken, ['first']);
+    });
+
+    test('a stalled sentence is skipped, later ones still play', () {
+      fakeAsync((fa) {
+        final v = FakeVoice()..gate = Completer<void>(); // never completes
+        final lines = <String>[];
+        final q = AnnouncementQueue(v)..onLog = lines.add;
+        q.add(const Announcement('stuck'));
+        q.add(const Announcement('next', priority: AnnouncementPriority.high));
+        fa.elapse(const Duration(seconds: 26));
+        v.gate = null;
+        fa.flushMicrotasks();
+        expect(v.spoken, ['stuck', 'next']);
+        expect(lines, contains('stalled   stuck'));
+      });
+    });
+
+    test('logs said, replaced and dropped cues', () async {
+      var now = DateTime(2026);
+      final v = FakeVoice()..gate = Completer<void>();
+      final lines = <String>[];
+      final q = AnnouncementQueue(v, clock: () => now)..onLog = lines.add;
+      q.add(const Announcement('first'));
+      q.add(const Announcement('above', key: 'zone'));
+      q.add(const Announcement('back in zone', key: 'zone'));
+      q.add(const Announcement('old split'));
+      now = now.add(const Duration(seconds: 30));
+      v.gate!.complete();
+      await pumpEventQueue();
+      expect(lines, [
+        'said      first',
+        'replaced  above',
+        'dropped   back in zone',
+        'dropped   old split',
+      ]);
     });
 
     test('disabled queue stays silent', () async {

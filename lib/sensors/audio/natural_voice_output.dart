@@ -104,9 +104,15 @@ class NaturalVoiceOutput implements VoiceOutput {
         for (final c in ok) AudioSource.asset(_path(c)),
       ]);
       await player.play();
-      // play() returns when playback stops; make sure we reached the end.
-      await player.processingStateStream.firstWhere(
-        (s) => s == ProcessingState.completed || s == ProcessingState.idle,
+      // play() returns when playback ends or is paused. Wait until it has
+      // finished or is no longer playing (e.g. paused by another app taking
+      // the audio), never for a completion that will not come. The queue
+      // also gives up after a while, as a last resort.
+      await player.playerStateStream.firstWhere(
+        (s) =>
+            !s.playing ||
+            s.processingState == ProcessingState.completed ||
+            s.processingState == ProcessingState.idle,
       );
       await player.stop();
     } catch (e, st) {

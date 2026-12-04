@@ -111,6 +111,7 @@ final runSessionProvider = Provider<RunSessionController>((ref) {
     heartRateFactory: ref.watch(heartRateFactoryProvider),
     routes: ref.watch(routeRepositoryProvider),
     clock: ref.watch(clockProvider),
+    keepCueLog: true,
   );
   ref.onDispose(c.dispose);
   return c;
