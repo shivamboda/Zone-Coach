@@ -175,11 +175,14 @@ class ZoneCoach {
       _lastSampleAt == null ||
       now.difference(_lastSampleAt!) > settings.staleAfter;
 
-  /// Lower than at the last cue and still heading down.
+  /// Lower than at the last cue and not climbing again. A plateau on the
+  /// way down counts: heart rate often levels off for a while just above the
+  /// zone before it drops in (4 Dec treadmill run: 159 → 155, flat for 20 s,
+  /// back in zone 20 s later), and "try walking" there is the wrong cue.
   bool _isFalling(double hr) {
     final atCue = _hrAtLastCue;
     if (atCue == null || _recent.length < 2) return false;
-    return hr <= atCue - settings.fallingBpm && hr < _recent.first.$2;
+    return hr <= atCue - settings.fallingBpm && hr <= _recent.first.$2 + 0.5;
   }
 
   ZoneStatus _rawStatus(double hr) {

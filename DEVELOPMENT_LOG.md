@@ -1,5 +1,10 @@
 # Development Log
 
+## 2026-12-04 — First treadmill run review
+- 4 Dec treadmill run (17:03, 2.00 km typed in at the finish, zone 3 target = 134–153): HR every second with no gaps, no GPS points, moving time = elapsed (no auto-pause indoors), as designed.
+- HR went to 157–161 in minutes 1–3, then held zone 3 from 3:39 to about 14:00 (697 of 1011 s in zone). Passive recovery test at 14:57: 155 → 120 → 108 (−35, −47), complete; zone cues stayed quiet during it.
+- Coach replay: "ease off" at 1:18, reminder at 2:18, then "try walking" at 3:18 although HR had dropped 159 → 155 and was level, 20 s before it was back in zone. The falling-trend check needed HR still dropping over the last 20 s; a level stretch on the way down now counts as "coming down". Replay now says "Heart rate is coming down. Hold this pace." at 3:18.
+
 ## 2026-12-03 — Walk review, one natural voice
 - 2 Dec walk (0.8 km, 10 min, zone 2 target): coach gave two "pick it up" cues while walking below zone, "ease off" when a jog took HR to 154, then "coming down" and "back in zone 2" at 6:21. Behaved as designed.
 - GhostLap auto-raced the 6:22/km run: 143 s, 198 s and 288 s behind. At 750 m the HR difference (46 bpm) had no clip, so the sentence used the phone's robotic TTS. Fixed by D19: TTS removed, clips for long gaps and HR differences up to 120, walking paces to 30 min/km, coverage test over all phrase builders.

@@ -123,6 +123,15 @@ void main() {
       expect(said.whereType<AboveZone>(), isEmpty);
     });
 
+    test('a plateau on the way down is "coming down", not "try walking"', () {
+      feed(0, 59, 125);
+      feed(60, 150, 160); // above: first cue, then a reminder at 160
+      said.clear();
+      feed(151, 220, 154); // eased off: down 6 and level, still above
+      expect(said.whereType<HrFalling>(), isNotEmpty);
+      expect(said.whereType<TryWalking>(), isEmpty);
+    });
+
     test('walk suggestion comes once per spell above the zone', () {
       feed(0, 59, 125);
       feed(60, 420, 158); // 6 minutes above
