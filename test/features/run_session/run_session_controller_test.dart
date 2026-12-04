@@ -350,11 +350,34 @@ void main() {
     expect(saved.hr120, 140);
     expect(saved.status, RecoveryStatus.complete);
     expect(saved.runId, c.state.value.runId);
+    // The 2 minutes standing still are not run time, and the run is left
+    // paused for Finish (or Resume).
+    expect(c.state.value.movingTime.inSeconds, inInclusiveRange(19, 21));
+    expect(c.state.value.phase, RunPhase.paused);
     expect(voice.spoken, contains(startsWith('One minute.')));
     expect(
       voice.clipsPlayed,
       anyElement(equals(['rec_complete', 'rec_drop1_25', 'rec_drop2_40'])),
     );
+  });
+
+  test('Cancelling a recovery test starts the run clock again', () async {
+    c = build();
+    await c.start();
+    for (var i = 1; i <= 20; i++) {
+      await second(i, bpm: 180);
+    }
+    expect(c.startRecovery(RecoveryMode.active), isTrue);
+    for (var i = 21; i <= 40; i++) {
+      await second(i, bpm: 170);
+    }
+    c.cancelRecovery();
+    for (var i = 41; i <= 60; i++) {
+      await second(i, bpm: 170);
+    }
+    // 20 s before the test + 20 s after it; the 20 s of test are not run.
+    expect(c.state.value.movingTime.inSeconds, inInclusiveRange(39, 41));
+    expect(c.state.value.phase, RunPhase.running);
   });
 
   test('Recovery test cannot start without recent heart rate', () async {

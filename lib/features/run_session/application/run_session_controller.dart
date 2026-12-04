@@ -571,6 +571,11 @@ class RunSessionController {
     }
     _recovery = test;
     _saidOneMinute = false;
+    // Standing or walking to recover is not part of the run: hold the run
+    // clock (moving time, distance, average HR) for the test. Heart rate is
+    // still recorded. When the test ends the run is left paused.
+    _tracker?.pause(_clock());
+    _cue('recovery  started (${mode.name}), run clock held');
     announcer.add(
       Announcement.of(
         RecoveryPhrases.started(mode),
@@ -584,6 +589,9 @@ class RunSessionController {
   void cancelRecovery({bool announce = true}) {
     if (_recovery == null) return;
     _recovery = null;
+    // Back to the run: the clock runs again.
+    if (state.value.phase == RunPhase.running) _tracker?.resume(_clock());
+    _cue('recovery  cancelled');
     if (announce) {
       announcer.add(
         Announcement.of(
@@ -609,6 +617,10 @@ class RunSessionController {
     }
     if (!test.isFinished(now)) return;
     _recovery = null;
+    // The test usually ends the run: stay paused (the clock was held for the
+    // test) so the runner can Finish, or Resume to keep going.
+    _publishFromTracker(phase: RunPhase.paused);
+    _cue('recovery  ${test.status.name}, run paused');
     final complete = test.status == RecoveryStatus.complete;
     unawaited(
       _recorder
