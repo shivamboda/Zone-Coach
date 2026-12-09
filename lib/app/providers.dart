@@ -97,7 +97,7 @@ final exportServiceProvider = Provider(
 );
 
 final runRecorderProvider = Provider(
-  (ref) => RunRecorder(ref.watch(databaseProvider)),
+  (ref) => RunRecorder(ref.watch(databaseProvider), deleteCueLogs: true),
 );
 
 /// One controller for the app's lifetime, so a run survives navigating

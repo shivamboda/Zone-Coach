@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../sensors/audio/cue_log.dart';
 import '../domain/run_analysis.dart';
 
 /// Running totals written to the run row on every save, so a run that is
@@ -56,9 +57,12 @@ class RunDetails {
 
 /// Writes a run to the database incrementally while it is being recorded.
 class RunRecorder {
-  RunRecorder(this._db);
+  RunRecorder(this._db, {this.deleteCueLogs = false});
 
   final AppDatabase _db;
+
+  /// Also delete a run's cue log with it (off in tests: needs real storage).
+  final bool deleteCueLogs;
 
   Future<String> createRun(DateTime startedAt, {bool indoor = false}) async {
     final row = await _db
@@ -133,9 +137,11 @@ class RunRecorder {
         ),
       );
 
-  /// Permanently deletes a run and its samples (cascade).
-  Future<void> delete(String runId) =>
-      (_db.delete(_db.runs)..where((r) => r.id.equals(runId))).go();
+  /// Permanently deletes a run, its samples (cascade) and its cue log.
+  Future<void> delete(String runId) async {
+    await (_db.delete(_db.runs)..where((r) => r.id.equals(runId))).go();
+    if (deleteCueLogs) await CueLog.delete(runId);
+  }
 
   /// A run left in "recording" state by a crash or a killed app.
   Future<Run?> findUnfinished({String? excludingId}) async {

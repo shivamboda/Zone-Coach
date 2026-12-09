@@ -1,5 +1,11 @@
 # Development Log
 
+## 2026-12-09 — Elliptical and walk review (first cue logs)
+- 8 Dec elliptical (Treadmill mode, zone 3 = 134–153, 2.00 km typed): HR every second, in zone from about 1:40 to the recovery test, max 154, 880 of 1018 s in zone. The cue log shows only the 5- and 10-minute praise, which is right. The recovery test held the run clock as designed (moving 15:06, elapsed 17:17) and left the run paused; active test 153 → 133 → 118 (−20, −35). A "below zone" cue during the test was logged as muted.
+- 6 Dec walk (Outdoor, zone 2, 1.02 km, 12:18): real GPS (about 5 m), walking speed on Route 1. "Below zone" at 3:00, 4:01 and 5:01 while HR climbed 108 → 114, back in zone 2 at 5:31, then steady 115–123. GhostLap raced the 6:22/km run: 3:28 to about 6 minutes behind, HR 21–53 lower, all in the natural voice.
+- A 2-second accidental start on 6 Dec was deleted from its summary screen, but its cue log stayed: the summary and "unfinished run" deletes bypassed the controller. Cue logs are now deleted in `RunRecorder.delete`.
+- Reading data off the phone: release builds are not debuggable, so `run-as` fails. Installing the debug APK over the release (same signing key) keeps the data and makes it readable; the release build was then reinstalled.
+
 ## 2026-12-04 — First treadmill run review
 - 4 Dec treadmill run (17:03, 2.00 km typed in at the finish, zone 3 target = 134–153): HR every second with no gaps, no GPS points, moving time = elapsed (no auto-pause indoors), as designed.
 - HR went to 157–161 in minutes 1–3, then held zone 3 from 3:39 to about 14:00 (697 of 1011 s in zone). Passive recovery test at 14:57: 155 → 120 → 108 (−35, −47), complete; zone cues stayed quiet during it.

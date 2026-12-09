@@ -761,7 +761,6 @@ class RunSessionController {
     final runId = _runId;
     if (runId == null || state.value.phase != RunPhase.finished) return;
     await _recorder.delete(runId);
-    if (keepCueLog) await CueLog.delete(runId);
     reset();
   }
 
