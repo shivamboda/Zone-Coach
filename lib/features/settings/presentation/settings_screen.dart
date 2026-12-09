@@ -15,7 +15,6 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final repo = ref.read(settingsRepositoryProvider);
-    final mode = ref.watch(themeModeProvider).value ?? ThemeMode.system;
     final sensor = ref.watch(savedSensorProvider).value;
     final voiceOn = ref.watch(voiceEnabledProvider).value ?? true;
     final autoPause = ref.watch(autoPauseProvider).value ?? false;
@@ -119,17 +118,6 @@ class SettingsScreen extends ConsumerWidget {
           _Section(
             title: 'General',
             children: [
-              _MenuRow<ThemeMode>(
-                icon: Icons.contrast,
-                title: 'Appearance',
-                value: mode,
-                options: const {
-                  ThemeMode.system: 'System',
-                  ThemeMode.light: 'Light',
-                  ThemeMode.dark: 'Dark',
-                },
-                onChanged: repo.setThemeMode,
-              ),
               _Row(
                 icon: Icons.ios_share_outlined,
                 title: 'Export data',

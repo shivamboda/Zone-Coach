@@ -1,10 +1,8 @@
 import 'package:drift/drift.dart' hide isNull;
-import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zone_coach/core/database/app_database.dart';
 import 'package:zone_coach/features/ghostlap/data/route_repository.dart';
 import 'package:zone_coach/features/history/data/run_repository.dart';
-import 'package:zone_coach/features/settings/data/settings_repository.dart';
 
 import '../../support/test_database.dart';
 
@@ -89,16 +87,6 @@ void main() {
     expect(routes.single.route.name, 'Park loop');
     expect(routes.single.runCount, 2);
   });
-
-  test(
-    'SettingsRepository persists theme mode, defaulting to system',
-    () async {
-      final repo = SettingsRepository(db);
-      expect(await repo.watchThemeMode().first, ThemeMode.system);
-      await repo.setThemeMode(ThemeMode.dark);
-      expect(await repo.watchThemeMode().first, ThemeMode.dark);
-    },
-  );
 
   test('deleteEverything removes runs and their samples', () async {
     final runId = await insertRun(db, startedAt: DateTime(2026, 11, 1));

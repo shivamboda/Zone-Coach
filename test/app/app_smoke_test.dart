@@ -160,21 +160,15 @@ void main() {
     expect(find.textContaining('every 1 km'), findsOneWidget);
   });
 
-  testWidgets('Settings switches theme and persists it', (tester) async {
+  testWidgets('the app is dark only, with no Appearance setting', (
+    tester,
+  ) async {
     await pumpApp(tester);
-    await tester.tap(find.byTooltip('Settings'));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('Appearance'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.text('Appearance'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Dark').last);
-    await tester.pumpAndSettle();
-
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.themeMode, ThemeMode.dark);
+    expect(app.theme?.brightness, Brightness.dark);
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Appearance'), findsNothing);
   });
 }

@@ -2,34 +2,30 @@ import 'package:flutter/material.dart';
 
 import 'tokens.dart';
 
-/// Builds the light and dark [ThemeData] from [AppColors] tokens.
+/// Builds the app's [ThemeData] from [AppColors] tokens. The app is dark
+/// only (D23).
 ///
 /// We use the platform's system font (Roboto / San Francisco) rather than a
 /// downloaded web font: it renders crisply, costs nothing, and the app never
 /// has to contact a font server — consistent with our no-network-by-default
 /// privacy stance.
 abstract final class AppTheme {
-  static ThemeData light() => _build(Brightness.light);
-  static ThemeData dark() => _build(Brightness.dark);
-
-  static ThemeData _build(Brightness brightness) {
-    final isDark = brightness == Brightness.dark;
-    final accent = isDark ? AppColors.accentDark : AppColors.accentLight;
-    final bg = isDark ? AppColors.bgDark : AppColors.bgLight;
-    final surface = isDark ? AppColors.surfaceDark : AppColors.surfaceLight;
-    final surfaceHigh = isDark
-        ? AppColors.surfaceHighDark
-        : AppColors.surfaceHighLight;
-    final outline = isDark ? AppColors.outlineDark : AppColors.outlineLight;
-    final text = isDark ? AppColors.textDark : AppColors.textLight;
-    final muted = isDark ? AppColors.textMutedDark : AppColors.textMutedLight;
+  static ThemeData dark() {
+    const brightness = Brightness.dark;
+    const accent = AppColors.accentDark;
+    const bg = AppColors.bgDark;
+    const surface = AppColors.surfaceDark;
+    const surfaceHigh = AppColors.surfaceHighDark;
+    const outline = AppColors.outlineDark;
+    const text = AppColors.textDark;
+    const muted = AppColors.textMutedDark;
 
     final scheme = ColorScheme(
       brightness: brightness,
       primary: accent,
-      onPrimary: isDark ? AppColors.onVolt : Colors.white,
+      onPrimary: AppColors.onVolt,
       secondary: accent,
-      onSecondary: isDark ? AppColors.bgDark : Colors.white,
+      onSecondary: AppColors.bgDark,
       error: AppColors.danger,
       onError: Colors.white,
       surface: surface,
@@ -70,12 +66,12 @@ abstract final class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadii.card),
           // Dark mode: filled cards, no outline (cleaner). Light: hairline.
-          side: isDark ? BorderSide.none : BorderSide(color: outline),
+          side: BorderSide.none,
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: surface,
-        indicatorColor: accent.withValues(alpha: isDark ? 0.2 : 0.14),
+        indicatorColor: accent.withValues(alpha: 0.2),
         surfaceTintColor: Colors.transparent,
         height: 68,
         labelTextStyle: WidgetStatePropertyAll(

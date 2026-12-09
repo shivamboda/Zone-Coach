@@ -102,9 +102,7 @@ class HomeScreen extends ConsumerWidget {
                           child: _Reading(
                             label: 'Machines',
                             metres: s.machineDistanceM,
-                            color: theme.brightness == Brightness.dark
-                                ? AppColors.machineDark
-                                : AppColors.machineLight,
+                            color: AppColors.machine,
                           ),
                         ),
                       ],
