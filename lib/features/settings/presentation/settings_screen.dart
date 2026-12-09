@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/design_system/tokens.dart';
-import '../../run_session/domain/spoken.dart';
 import '../data/settings_repository.dart';
 
 /// Settings in the style of modern system settings: compact one-line rows,
@@ -69,18 +68,6 @@ class SettingsScreen extends ConsumerWidget {
                   value: voiceOn,
                   onChanged: repo.setVoiceEnabled,
                 ),
-              ),
-              _Row(
-                icon: Icons.play_circle_outline,
-                title: 'Test voice',
-                onTap: () {
-                  final s = Spoken.splitUtterance(
-                    km: 2,
-                    duration: const Duration(minutes: 5, seconds: 32),
-                    avgHr: 152,
-                  );
-                  ref.read(voiceOutputProvider).speak(s.text, clips: s.clips);
-                },
               ),
             ],
           ),

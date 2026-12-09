@@ -1,5 +1,3 @@
-import 'package:flutter/material.dart';
-
 import '../database/app_database.dart';
 
 /// Names and rules for each indoor machine, in one place.
@@ -22,12 +20,6 @@ extension IndoorMachineInfo on IndoorMachine {
   /// totals and pace (min/km) means something. An elliptical or bike
   /// "distance" is the machine's own estimate, kept but not mixed in.
   bool get isRunning => this == IndoorMachine.treadmill;
-
-  IconData get icon => switch (this) {
-    IndoorMachine.treadmill => Icons.directions_run_rounded,
-    IndoorMachine.elliptical => Icons.fitness_center_rounded,
-    IndoorMachine.bike => Icons.pedal_bike_rounded,
-  };
 }
 
 /// What kind of session a saved run is.

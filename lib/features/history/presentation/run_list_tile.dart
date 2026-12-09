@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/providers.dart';
 import '../../../core/utils/activity.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/design_system/machine_icon.dart';
 import '../../../core/design_system/tokens.dart';
 import '../../../core/utils/formatters.dart';
 import '../../ghostlap/domain/route_geometry.dart';
@@ -61,9 +62,17 @@ class RunListTile extends ConsumerWidget {
                   ),
                   child: shape != null && shape.length > 1
                       ? RouteShape(path: shape, strokeWidth: 2)
-                      : Icon(
-                          machine?.icon ?? Icons.directions_run_rounded,
-                          color: theme.colorScheme.primary,
+                      : Center(
+                          child: machine == null
+                              ? Icon(
+                                  Icons.directions_run_rounded,
+                                  color: theme.colorScheme.primary,
+                                )
+                              : MachineIcon(
+                                  machine,
+                                  size: 34,
+                                  color: theme.colorScheme.primary,
+                                ),
                         ),
                 ),
                 const SizedBox(width: AppSpacing.md),

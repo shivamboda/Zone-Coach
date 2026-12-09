@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/providers.dart';
 import '../../../core/utils/activity.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/design_system/machine_icon.dart';
 import '../../../core/design_system/components.dart';
 import '../../../core/design_system/tokens.dart';
 import '../../../core/utils/formatters.dart';
@@ -648,7 +649,7 @@ class MachineChip extends ConsumerWidget {
         children: [
           for (final m in IndoorMachine.values)
             ListTile(
-              leading: Icon(m.icon),
+              leading: MachineIcon(m, size: 28),
               title: Text(m.label),
               trailing: m == current ? const Icon(Icons.check_rounded) : null,
               onTap: () => Navigator.pop(context, m),
