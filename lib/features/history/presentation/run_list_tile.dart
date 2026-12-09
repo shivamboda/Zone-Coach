@@ -70,7 +70,7 @@ class RunListTile extends ConsumerWidget {
                                 )
                               : MachineIcon(
                                   machine,
-                                  size: 34,
+                                  size: 46,
                                   color: theme.colorScheme.primary,
                                 ),
                         ),
