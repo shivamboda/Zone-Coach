@@ -11,14 +11,11 @@ abstract final class AppColors {
   static const onVolt = Color(0xFF0D0F12);
   static const accentDark = volt;
 
-  /// Light mode: volt stays a fill (big buttons, with ink text on it) but is
-  /// unreadable as a line or text on a pale background, so marks, icons and
-  /// badges use this deeper lime from the same family (4.6:1 on cards).
-  static const accentLight = Color(0xFF4A7F00);
-
-  /// Light mode controls (selected segments, switches, links) are ink, not
-  /// green: one bright accent on calm neutrals.
+  /// Light mode controls, data marks, icons and links are ink: volt stays
+  /// the one colour accent, as fills (big buttons, the tab pill, switch
+  /// knobs) with ink on top. A deep green read as "forest green" (D24).
   static const ink = Color(0xFF16181B);
+  static const accentLight = ink;
 
   // Neutrals — dark theme.
   static const bgDark = Color(0xFF0D0F12);
@@ -41,7 +38,7 @@ abstract final class AppColors {
   /// charts. Validated with the accent for colour-vision deficiency and
   /// contrast on each mode's surface.
   static const machineDark = Color(0xFF7C8CFF);
-  static const machineLight = Color(0xFF5B5BD6);
+  static const machineLight = Color(0xFF6E6AE8);
 
   static const danger = Color(0xFFE5484D);
   static const warning = Color(0xFFF5A524);
