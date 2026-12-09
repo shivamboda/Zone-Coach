@@ -75,17 +75,20 @@ abstract final class AppTheme {
           side: WidgetStatePropertyAll(BorderSide(color: outline)),
         ),
       ),
+      // On: volt track with a dark knob in both themes (an ink track in
+      // light mode looked heavy). Off: pale track, muted knob.
       switchTheme: SwitchThemeData(
         trackColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? control : surfaceHigh,
+          (s) =>
+              s.contains(WidgetState.selected) ? AppColors.volt : surfaceHigh,
         ),
         thumbColor: WidgetStateProperty.resolveWith(
           (s) => s.contains(WidgetState.selected)
-              ? (isDark ? AppColors.onVolt : AppColors.volt)
+              ? (isDark ? AppColors.onVolt : AppColors.ink)
               : muted,
         ),
         trackOutlineColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? control : outline,
+          (s) => s.contains(WidgetState.selected) ? AppColors.volt : outline,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
