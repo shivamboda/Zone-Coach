@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
+import '../../../core/utils/activity.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/design_system/components.dart';
 import '../../../core/design_system/tokens.dart';
@@ -70,7 +71,9 @@ class _MonthHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final km = runs.fold<double>(0, (s, r) => s + r.distanceM);
+    final km = runs
+        .where((r) => r.isRunning)
+        .fold<double>(0, (s, r) => s + r.distanceM);
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, AppSpacing.lg, 0, AppSpacing.sm),
       child: Row(

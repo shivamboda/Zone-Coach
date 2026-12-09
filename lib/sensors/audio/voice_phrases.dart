@@ -28,6 +28,7 @@ abstract final class VoicePhrases {
   // ---- fixed sentences ----
   static const fixed = <String, String>{
     'run_started': 'Run started.',
+    'workout_started': 'Workout started.',
     'no_sensor': 'No heart rate sensor selected.',
     'hr_lost': 'Heart rate signal lost.',
     'hr_back': 'Heart rate signal back.',
@@ -36,6 +37,7 @@ abstract final class VoicePhrases {
     'paused': 'Paused.',
     'resumed': 'Resumed.',
     'run_finished': 'Run finished.',
+    'workout_finished': 'Workout finished.',
     'sample': 'This is how Zone Coach will sound on your run.',
     // Zone Coach
     'zone_above': 'Above your zone. Ease off, and give it a minute to settle.',
@@ -53,6 +55,8 @@ abstract final class VoicePhrases {
     'rec_start_passive':
         'Recovery test started. Stand still and breathe normally.',
     'rec_start_active': 'Recovery test started. Walk easily.',
+    'rec_start_active_easy':
+        'Recovery test started. Keep moving, nice and easy.',
     'rec_no_hr':
         'Can\'t start a recovery test. There\'s no recent heart rate reading.',
     'rec_one_minute': 'One minute.',

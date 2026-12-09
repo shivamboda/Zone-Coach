@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/providers.dart';
+import '../../../core/database/app_database.dart';
+import '../../../core/utils/activity.dart';
 import '../../../core/design_system/components.dart';
 import '../../../core/design_system/fun_components.dart';
 import '../../../core/design_system/tokens.dart';
@@ -116,7 +118,7 @@ class HomeScreen extends ConsumerWidget {
                       children: [
                         Expanded(
                           child: StatTile(
-                            label: 'Runs',
+                            label: 'Sessions',
                             value: '${s.runCount}',
                           ),
                         ),
@@ -181,8 +183,11 @@ class _StartRunCard extends ConsumerWidget {
     final sensor = ref.watch(savedSensorProvider).value;
     final zone = ref.watch(zoneSettingsProvider).value;
     final indoor = ref.watch(indoorProvider).value ?? false;
+    final machine = indoor
+        ? (ref.watch(machineProvider).value ?? IndoorMachine.treadmill)
+        : null;
     final details = [
-      if (indoor) 'Treadmill',
+      ?machine?.label,
       if (zone != null && zone.coachOn) 'Zone ${zone.targetZone}',
       sensor?.name ?? 'No sensor',
     ].join(' · ');
@@ -204,7 +209,9 @@ class _StartRunCard extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Start a run',
+                      (machine?.isRunning ?? true)
+                          ? 'Start a run'
+                          : 'Start a workout',
                       style: theme.textTheme.titleLarge?.copyWith(
                         color: AppColors.onVolt,
                         fontWeight: FontWeight.w800,

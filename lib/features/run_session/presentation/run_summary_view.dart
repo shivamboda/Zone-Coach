@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
+import '../../../core/utils/activity.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/design_system/components.dart';
 import '../../../core/design_system/tokens.dart';
@@ -115,21 +116,32 @@ class _Body extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
-        Text(
-          '${Fmt.shortDate(run.startedAt)}${run.indoor ? ' · Treadmill' : ''}'
-              .toUpperCase(),
-          style: theme.textTheme.labelMedium?.copyWith(color: muted),
+        Row(
+          children: [
+            Text(
+              Fmt.shortDate(run.startedAt).toUpperCase(),
+              style: theme.textTheme.labelMedium?.copyWith(color: muted),
+            ),
+            if (run.indoor) ...[
+              const SizedBox(width: AppSpacing.xs),
+              MachineChip(run: run),
+            ],
+          ],
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(
           justFinished
-              ? 'Run complete'
-              : Fmt.runTitle(run.startedAt, indoor: run.indoor),
+              ? (run.isRunning ? 'Run complete' : 'Workout complete')
+              : Fmt.runTitle(run.startedAt, noun: run.noun),
           style: theme.textTheme.headlineMedium,
         ),
         const SizedBox(height: AppSpacing.md),
         if (run.indoor)
-          TreadmillDistance(run: run, askNow: justFinished)
+          IndoorDistance(
+            run: run,
+            // A treadmill's distance is the run; elsewhere it's optional.
+            askNow: justFinished && run.isRunning,
+          )
         else
           Semantics(
             label: '${Fmt.km(run.distanceM)} kilometres',
@@ -170,7 +182,8 @@ class _Body extends StatelessWidget {
           childAspectRatio: 2.1,
           children: [
             _StatCard(label: 'Time', value: Fmt.duration(run.movingTimeMs)),
-            _StatCard(label: 'Avg pace', value: Fmt.pace(pace), unit: '/km'),
+            if (run.isRunning)
+              _StatCard(label: 'Avg pace', value: Fmt.pace(pace), unit: '/km'),
             if (run.avgHr != null)
               _StatCard(label: 'Avg HR', value: '${run.avgHr}', unit: 'bpm'),
             if (run.maxHr != null)
@@ -246,7 +259,7 @@ class _Body extends StatelessWidget {
         TextButton(
           onPressed: onDelete,
           style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
-          child: const Text('Delete run'),
+          child: Text(run.isRunning ? 'Delete run' : 'Delete workout'),
         ),
       ],
     );
@@ -412,20 +425,23 @@ class _ZoneTimes extends StatelessWidget {
   }
 }
 
-/// A treadmill run's distance: typed in from the treadmill display. Shown
+/// An indoor session's distance: typed in from the machine's display. Shown
 /// as the big number once set (tap to correct), or as a prompt until then.
-/// Right after finishing, asks straight away.
-class TreadmillDistance extends ConsumerStatefulWidget {
-  const TreadmillDistance({required this.run, this.askNow = false, super.key});
+/// With [askNow] (a treadmill run just finished), asks straight away.
+class IndoorDistance extends ConsumerStatefulWidget {
+  const IndoorDistance({required this.run, this.askNow = false, super.key});
 
   final Run run;
   final bool askNow;
 
   @override
-  ConsumerState<TreadmillDistance> createState() => _TreadmillDistanceState();
+  ConsumerState<IndoorDistance> createState() => _IndoorDistanceState();
 }
 
-class _TreadmillDistanceState extends ConsumerState<TreadmillDistance> {
+class _IndoorDistanceState extends ConsumerState<IndoorDistance> {
+  IndoorMachine get _machine =>
+      widget.run.indoorMachine ?? IndoorMachine.treadmill;
+
   @override
   void initState() {
     super.initState();
@@ -440,6 +456,7 @@ class _TreadmillDistanceState extends ConsumerState<TreadmillDistance> {
     final km = await showDialog<double>(
       context: context,
       builder: (_) => _DistanceDialog(
+        machine: _machine,
         initialKm: widget.run.distanceM == 0
             ? null
             : widget.run.distanceM / 1000,
@@ -459,8 +476,14 @@ class _TreadmillDistanceState extends ConsumerState<TreadmillDistance> {
       return Card(
         child: ListTile(
           leading: Icon(Icons.straighten_rounded, color: muted),
-          title: const Text('Add treadmill distance'),
-          subtitle: const Text('From the treadmill display'),
+          title: Text(
+            _machine.isRunning ? 'Add treadmill distance' : 'Add distance',
+          ),
+          subtitle: Text(
+            _machine.isRunning
+                ? 'From the treadmill display'
+                : 'Optional, from the ${_machine.label.toLowerCase()} display',
+          ),
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: _edit,
         ),
@@ -500,7 +523,8 @@ class _TreadmillDistanceState extends ConsumerState<TreadmillDistance> {
 }
 
 class _DistanceDialog extends StatefulWidget {
-  const _DistanceDialog({this.initialKm});
+  const _DistanceDialog({required this.machine, this.initialKm});
+  final IndoorMachine machine;
   final double? initialKm;
 
   @override
@@ -531,7 +555,7 @@ class _DistanceDialogState extends State<_DistanceDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Treadmill distance'),
+      title: Text('${widget.machine.label} distance'),
       content: TextField(
         controller: _text,
         autofocus: true,
@@ -554,5 +578,72 @@ class _DistanceDialogState extends State<_DistanceDialog> {
         TextButton(onPressed: _save, child: const Text('Save')),
       ],
     );
+  }
+}
+
+/// The indoor machine, as a small chip in the summary header. Tap to correct
+/// it (e.g. an elliptical session started with "Treadmill" still selected).
+class MachineChip extends ConsumerWidget {
+  const MachineChip({required this.run, super.key});
+
+  final Run run;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final machine = run.indoorMachine ?? IndoorMachine.treadmill;
+    return Semantics(
+      button: true,
+      label: '${machine.label}. Change machine',
+      excludeSemantics: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadii.chip),
+        onTap: () => _change(context, ref, machine),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '· ${machine.label}'.toUpperCase(),
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+              Icon(
+                Icons.arrow_drop_down_rounded,
+                size: 18,
+                color: theme.colorScheme.primary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _change(
+    BuildContext context,
+    WidgetRef ref,
+    IndoorMachine current,
+  ) async {
+    final picked = await showDialog<IndoorMachine>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Which machine?'),
+        children: [
+          for (final m in IndoorMachine.values)
+            ListTile(
+              leading: Icon(m.icon),
+              title: Text(m.label),
+              trailing: m == current ? const Icon(Icons.check_rounded) : null,
+              onTap: () => Navigator.pop(context, m),
+            ),
+        ],
+      ),
+    );
+    if (picked == null || picked == current) return;
+    await ref.read(runRecorderProvider).setMachine(run.id, picked);
+    ref.invalidate(runDetailsProvider(run.id));
   }
 }

@@ -64,7 +64,11 @@ class RunRecorder {
   /// Also delete a run's cue log with it (off in tests: needs real storage).
   final bool deleteCueLogs;
 
-  Future<String> createRun(DateTime startedAt, {bool indoor = false}) async {
+  Future<String> createRun(
+    DateTime startedAt, {
+    bool indoor = false,
+    IndoorMachine? machine,
+  }) async {
     final row = await _db
         .into(_db.runs)
         .insertReturning(
@@ -72,6 +76,7 @@ class RunRecorder {
             startedAt: startedAt,
             status: RunStatus.recording,
             indoor: Value(indoor),
+            machine: Value(indoor ? machine : null),
           ),
         );
     return row.id;
@@ -103,7 +108,17 @@ class RunRecorder {
         ),
       );
 
-  /// Sets a treadmill run's distance (typed in from the treadmill display).
+  /// Corrects which machine an indoor session was on (picked wrong before
+  /// starting).
+  Future<void> setMachine(String runId, IndoorMachine machine) =>
+      (_db.update(_db.runs)..where((r) => r.id.equals(runId))).write(
+        RunsCompanion(
+          machine: Value(machine),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+
+  /// Sets an indoor session's distance (typed in from the machine display).
   Future<void> setDistance(String runId, double metres) =>
       (_db.update(_db.runs)..where((r) => r.id.equals(runId))).write(
         RunsCompanion(

@@ -75,13 +75,16 @@ void main() {
     for (final m in [0.0, 50, 800, 5000, 42195, 59999, 80000]) {
       for (final s in [5, 59, 600, 3599, 7200, 18000, 30000]) {
         for (final indoor in [false, true]) {
-          covered(
-            Spoken.finishUtterance(
-              metres: m.toDouble(),
-              moving: Duration(seconds: s),
-              withDistance: !indoor,
-            ),
-          );
+          for (final workout in [false, true]) {
+            covered(
+              Spoken.finishUtterance(
+                metres: m.toDouble(),
+                moving: Duration(seconds: s),
+                withDistance: !indoor,
+                workout: workout,
+              ),
+            );
+          }
         }
       }
     }
@@ -135,6 +138,7 @@ void main() {
   test('recovery mode phrases', () {
     for (final m in RecoveryMode.values) {
       covered(RecoveryPhrases.started(m));
+      covered(RecoveryPhrases.started(m, walking: false));
     }
   });
 }

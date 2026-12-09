@@ -82,7 +82,11 @@ abstract final class Spoken {
     required double metres,
     required Duration moving,
     bool withDistance = true,
+    bool workout = false,
   }) {
+    final (word, key) = workout
+        ? ('Workout', 'workout_finished')
+        : ('Run', 'run_finished');
     final tenths = (metres / 100).floor();
     final h = moving.inHours;
     final m = moving.inMinutes % 60;
@@ -102,10 +106,7 @@ abstract final class Spoken {
       timeKey = h <= VoicePhrases.maxHours ? VoicePhrases.hoursKey(h, m) : null;
     }
     if (!withDistance) {
-      return Utterance('Run finished. Time $timeText.', [
-        'run_finished',
-        ?timeKey,
-      ]);
+      return Utterance('$word finished. Time $timeText.', [key, ?timeKey]);
     }
     final text = 'Run finished. ${distance(metres)}. Time $timeText.';
     return Utterance(text, [

@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../../core/utils/activity.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/formatters.dart';
 
@@ -72,8 +73,10 @@ class RunRepository {
     var moving = 0;
     final daily = List<double>.filled(7, 0);
     for (final r in runs) {
-      distance += r.distanceM;
       moving += r.movingTimeMs;
+      // Running distance only: an elliptical's or bike's "km" isn't.
+      if (!r.isRunning) continue;
+      distance += r.distanceM;
       if (weekStart != null) {
         final day = r.startedAt.difference(weekStart).inDays;
         if (day >= 0 && day < 7) daily[day] += r.distanceM;

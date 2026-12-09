@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zone_coach/core/database/app_database.dart';
+import 'package:zone_coach/core/utils/activity.dart';
 import 'package:zone_coach/features/run_session/application/run_session_controller.dart';
 import 'package:zone_coach/features/run_session/data/run_recorder.dart';
 import 'package:zone_coach/features/run_session/domain/run_tracker.dart';
@@ -188,6 +189,49 @@ void main() {
       expect(run.distanceM, 1500);
     },
   );
+
+  test('elliptical: saved with its machine, said as a workout', () async {
+    await settings.setIndoor(true);
+    await settings.setMachine(IndoorMachine.elliptical);
+    c = build();
+    await c.start();
+    expect(c.state.value.machine, IndoorMachine.elliptical);
+    for (var i = 1; i <= 20; i++) {
+      await second(i, bpm: 170);
+    }
+    expect(c.startRecovery(RecoveryMode.active), isTrue);
+    await pumpEventQueue();
+    c.cancelRecovery(announce: false);
+    final id = await c.stop();
+    await pumpEventQueue();
+    final run = await db.select(db.runs).getSingle();
+    expect(run.machine, IndoorMachine.elliptical);
+    expect(run.isRunning, isFalse);
+    expect(voice.spoken.first, 'Workout started.');
+    expect(
+      voice.spoken,
+      contains('Recovery test started. Keep moving, nice and easy.'),
+    );
+    expect(voice.spoken.last, startsWith('Workout finished.'));
+
+    // Picked the wrong machine: corrected on the summary screen.
+    await RunRecorder(db).setMachine(id!, IndoorMachine.bike);
+    expect(
+      (await db.select(db.runs).getSingle()).indoorMachine,
+      IndoorMachine.bike,
+    );
+  });
+
+  test('outdoor runs ignore the remembered indoor machine', () async {
+    await settings.setMachine(IndoorMachine.bike);
+    c = build();
+    await c.start();
+    await c.stop();
+    final run = await db.select(db.runs).getSingle();
+    expect(run.machine, isNull);
+    expect(run.indoorMachine, isNull);
+    expect(run.isRunning, isTrue);
+  });
 
   test('announces start and the first kilometre split', () async {
     c = build();

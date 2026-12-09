@@ -69,7 +69,7 @@ class GeolocatorLocationSource implements LocationSource {
         distanceFilter: 1000,
         intervalDuration: const Duration(minutes: 5),
         foregroundNotificationConfig: const ForegroundNotificationConfig(
-          notificationTitle: 'Zone Coach is recording your treadmill run',
+          notificationTitle: 'Zone Coach is recording your indoor session',
           notificationText:
               'Heart rate and voice cues stay on while your screen is '
               'locked.',

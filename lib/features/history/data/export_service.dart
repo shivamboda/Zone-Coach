@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/utils/activity.dart';
 import '../../../core/database/app_database.dart';
 
 /// Lets users take their data with them (see PRIVACY.md).
@@ -114,6 +115,7 @@ class ExportService {
     final runsCsv = csv(
       [
         'started_at',
+        'activity',
         'distance_m',
         'moving_time_s',
         'elapsed_time_s',
@@ -125,6 +127,7 @@ class ExportService {
         for (final r in runs)
           [
             r.startedAt.toIso8601String(),
+            r.indoorMachine?.name ?? 'outdoor',
             r.distanceM.toStringAsFixed(1),
             r.movingTimeMs ~/ 1000,
             r.elapsedTimeMs ~/ 1000,

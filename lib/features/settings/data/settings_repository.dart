@@ -47,6 +47,7 @@ class SettingsRepository {
   static const _voiceKey = 'voice_enabled';
   static const _autoPauseKey = 'auto_pause_enabled';
   static const _indoorKey = 'run_indoor';
+  static const _machineKey = 'indoor_machine';
 
   // ---- generic helpers ----
   Stream<String?> _watch(String key) {
@@ -70,6 +71,15 @@ class SettingsRepository {
   Stream<bool> watchIndoor() => _watch(_indoorKey).map((v) => v == 'true');
   Future<bool> getIndoor() async => await _get(_indoorKey) == 'true';
   Future<void> setIndoor(bool on) => _set(_indoorKey, '$on');
+
+  // ---- indoor machine (remembered between sessions) ----
+  Stream<IndoorMachine> watchMachine() => _watch(_machineKey).map(_machine);
+  Future<IndoorMachine> getMachine() async => _machine(await _get(_machineKey));
+  Future<void> setMachine(IndoorMachine m) => _set(_machineKey, m.name);
+  static IndoorMachine _machine(String? v) => IndoorMachine.values.firstWhere(
+    (m) => m.name == v,
+    orElse: () => IndoorMachine.treadmill,
+  );
 
   // ---- theme ----
   Stream<ThemeMode> watchThemeMode() => _watch(_themeKey).map(_parseTheme);

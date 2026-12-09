@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/utils/activity.dart';
 import '../../../sensors/audio/announcement_queue.dart';
 import '../../../sensors/audio/cue_log.dart';
 import '../../../sensors/heart_rate/heart_rate_provider.dart';
@@ -61,12 +62,16 @@ class LiveRunState {
     this.recovery,
     this.ghost,
     this.indoor = false,
+    this.machine,
   });
 
   final RunPhase phase;
 
-  /// Treadmill run: no GPS, distance is entered at the end.
+  /// Indoor session: no GPS, distance is entered at the end.
   final bool indoor;
+
+  /// The indoor machine (null outdoors).
+  final IndoorMachine? machine;
   final String? runId;
   final double distanceM;
   final Duration movingTime;
@@ -231,6 +236,10 @@ class RunSessionController {
 
   String? get _runId => state.value.runId;
   bool _indoor = false;
+  IndoorMachine? _machine;
+
+  /// An elliptical or bike session: say "workout", not "run".
+  bool get _isWorkout => !(_machine?.isRunning ?? true);
 
   // ---------------------------------------------------------------- start
 
@@ -252,13 +261,18 @@ class RunSessionController {
     unawaited(_voice.init());
 
     _indoor = await _settings.getIndoor();
+    _machine = _indoor ? await _settings.getMachine() : null;
     final now = _clock();
-    final runId = await _recorder.createRun(now, indoor: _indoor);
+    final runId = await _recorder.createRun(
+      now,
+      indoor: _indoor,
+      machine: _machine,
+    );
     _startedAt = now;
     _cueLog = keepCueLog ? await CueLog.open(runId) : null;
     announcer.onLog = _cueLog == null ? null : _cue;
     _cue(
-      'start     ${_indoor ? 'treadmill' : 'outdoor'}'
+      'start     ${_machine?.name ?? 'outdoor'}'
       '${announcer.enabled ? '' : ', voice off'}',
     );
     _tracker = RunTracker(
@@ -312,10 +326,11 @@ class RunSessionController {
       sensor: _hr?.state ?? SensorState.idle,
       targetZone: _coach?.targetZone,
       indoor: _indoor,
+      machine: _machine,
     );
     announcer.add(
       Announcement.of(
-        Spoken.fixed('run_started'),
+        Spoken.fixed(_isWorkout ? 'workout_started' : 'run_started'),
         priority: AnnouncementPriority.high,
       ),
     );
@@ -578,7 +593,7 @@ class RunSessionController {
     _cue('recovery  started (${mode.name}), run clock held');
     announcer.add(
       Announcement.of(
-        RecoveryPhrases.started(mode),
+        RecoveryPhrases.started(mode, walking: !_isWorkout),
         priority: AnnouncementPriority.high,
       ),
     );
@@ -748,6 +763,7 @@ class RunSessionController {
           metres: t.distanceM,
           moving: t.movingTime,
           withDistance: !_indoor,
+          workout: _isWorkout,
         ),
         priority: AnnouncementPriority.high,
       ),
@@ -877,6 +893,7 @@ class RunSessionController {
           : (_coach?.status ?? ZoneStatus.unknown),
       zones: _zones,
       indoor: prev.indoor,
+      machine: prev.machine,
       ghost: _ghostLabel == null
           ? null
           : GhostLive(

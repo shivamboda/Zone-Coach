@@ -130,9 +130,14 @@ final autoPauseProvider = StreamProvider(
   (ref) => ref.watch(settingsRepositoryProvider).watchAutoPause(),
 );
 
-/// Outdoor (false) or treadmill (true), remembered between runs.
+/// Outdoor (false) or indoor (true), remembered between sessions.
 final indoorProvider = StreamProvider(
   (ref) => ref.watch(settingsRepositoryProvider).watchIndoor(),
+);
+
+/// Which indoor machine, remembered between sessions.
+final machineProvider = StreamProvider(
+  (ref) => ref.watch(settingsRepositoryProvider).watchMachine(),
 );
 
 final voiceEnabledProvider = StreamProvider(

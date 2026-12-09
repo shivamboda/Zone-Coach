@@ -6,8 +6,14 @@ abstract final class RecoveryPhrases {
   static Utterance _f(String key) =>
       Utterance(VoicePhrases.recoveryFixed[key]!, [key]);
 
-  static Utterance started(RecoveryMode mode) => _f(
-    mode == RecoveryMode.passive ? 'rec_start_passive' : 'rec_start_active',
+  /// [walking]: active recovery means walking (outdoors, treadmill); on an
+  /// elliptical or bike it means moving easily on the machine.
+  static Utterance started(RecoveryMode mode, {bool walking = true}) => _f(
+    mode == RecoveryMode.passive
+        ? 'rec_start_passive'
+        : walking
+        ? 'rec_start_active'
+        : 'rec_start_active_easy',
   );
   static Utterance noHeartRate() => _f('rec_no_hr');
   static Utterance cancelled() => _f('rec_cancelled');

@@ -678,6 +678,15 @@ class $RunsTable extends Runs with TableInfo<$RunsTable, Run> {
     ),
     defaultValue: const Constant(false),
   );
+  @override
+  late final GeneratedColumnWithTypeConverter<IndoorMachine?, String> machine =
+      GeneratedColumn<String>(
+        'machine',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<IndoorMachine?>($RunsTable.$convertermachinen);
   static const VerificationMeta _routeIdMeta = const VerificationMeta(
     'routeId',
   );
@@ -708,6 +717,7 @@ class $RunsTable extends Runs with TableInfo<$RunsTable, Run> {
     maxHr,
     hrSource,
     indoor,
+    machine,
     routeId,
   ];
   @override
@@ -874,6 +884,12 @@ class $RunsTable extends Runs with TableInfo<$RunsTable, Run> {
         DriftSqlType.bool,
         data['${effectivePrefix}indoor'],
       )!,
+      machine: $RunsTable.$convertermachinen.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}machine'],
+        ),
+      ),
       routeId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}route_id'],
@@ -892,6 +908,10 @@ class $RunsTable extends Runs with TableInfo<$RunsTable, Run> {
       const EnumNameConverter<HrSourceKind>(HrSourceKind.values);
   static JsonTypeConverter2<HrSourceKind?, String?, String?>
   $converterhrSourcen = JsonTypeConverter2.asNullable($converterhrSource);
+  static JsonTypeConverter2<IndoorMachine, String, String> $convertermachine =
+      const EnumNameConverter<IndoorMachine>(IndoorMachine.values);
+  static JsonTypeConverter2<IndoorMachine?, String?, String?>
+  $convertermachinen = JsonTypeConverter2.asNullable($convertermachine);
 }
 
 class Run extends DataClass implements Insertable<Run> {
@@ -913,8 +933,12 @@ class Run extends DataClass implements Insertable<Run> {
   final int? maxHr;
   final HrSourceKind? hrSource;
 
-  /// Treadmill run: no GPS. Distance is typed in by the runner at the end.
+  /// Indoor session: no GPS. Distance is typed in at the end, from the
+  /// machine's display (optional on an elliptical or bike).
   final bool indoor;
+
+  /// Which machine, for indoor sessions (v3). See [IndoorMachine].
+  final IndoorMachine? machine;
 
   /// GhostLap route this run belongs to (null until matched).
   final String? routeId;
@@ -933,6 +957,7 @@ class Run extends DataClass implements Insertable<Run> {
     this.maxHr,
     this.hrSource,
     required this.indoor,
+    this.machine,
     this.routeId,
   });
   @override
@@ -968,6 +993,11 @@ class Run extends DataClass implements Insertable<Run> {
       );
     }
     map['indoor'] = Variable<bool>(indoor);
+    if (!nullToAbsent || machine != null) {
+      map['machine'] = Variable<String>(
+        $RunsTable.$convertermachinen.toSql(machine),
+      );
+    }
     if (!nullToAbsent || routeId != null) {
       map['route_id'] = Variable<String>(routeId);
     }
@@ -1000,6 +1030,9 @@ class Run extends DataClass implements Insertable<Run> {
           ? const Value.absent()
           : Value(hrSource),
       indoor: Value(indoor),
+      machine: machine == null && nullToAbsent
+          ? const Value.absent()
+          : Value(machine),
       routeId: routeId == null && nullToAbsent
           ? const Value.absent()
           : Value(routeId),
@@ -1030,6 +1063,9 @@ class Run extends DataClass implements Insertable<Run> {
         serializer.fromJson<String?>(json['hrSource']),
       ),
       indoor: serializer.fromJson<bool>(json['indoor']),
+      machine: $RunsTable.$convertermachinen.fromJson(
+        serializer.fromJson<String?>(json['machine']),
+      ),
       routeId: serializer.fromJson<String?>(json['routeId']),
     );
   }
@@ -1055,6 +1091,9 @@ class Run extends DataClass implements Insertable<Run> {
         $RunsTable.$converterhrSourcen.toJson(hrSource),
       ),
       'indoor': serializer.toJson<bool>(indoor),
+      'machine': serializer.toJson<String?>(
+        $RunsTable.$convertermachinen.toJson(machine),
+      ),
       'routeId': serializer.toJson<String?>(routeId),
     };
   }
@@ -1074,6 +1113,7 @@ class Run extends DataClass implements Insertable<Run> {
     Value<int?> maxHr = const Value.absent(),
     Value<HrSourceKind?> hrSource = const Value.absent(),
     bool? indoor,
+    Value<IndoorMachine?> machine = const Value.absent(),
     Value<String?> routeId = const Value.absent(),
   }) => Run(
     id: id ?? this.id,
@@ -1090,6 +1130,7 @@ class Run extends DataClass implements Insertable<Run> {
     maxHr: maxHr.present ? maxHr.value : this.maxHr,
     hrSource: hrSource.present ? hrSource.value : this.hrSource,
     indoor: indoor ?? this.indoor,
+    machine: machine.present ? machine.value : this.machine,
     routeId: routeId.present ? routeId.value : this.routeId,
   );
   Run copyWithCompanion(RunsCompanion data) {
@@ -1112,6 +1153,7 @@ class Run extends DataClass implements Insertable<Run> {
       maxHr: data.maxHr.present ? data.maxHr.value : this.maxHr,
       hrSource: data.hrSource.present ? data.hrSource.value : this.hrSource,
       indoor: data.indoor.present ? data.indoor.value : this.indoor,
+      machine: data.machine.present ? data.machine.value : this.machine,
       routeId: data.routeId.present ? data.routeId.value : this.routeId,
     );
   }
@@ -1133,6 +1175,7 @@ class Run extends DataClass implements Insertable<Run> {
           ..write('maxHr: $maxHr, ')
           ..write('hrSource: $hrSource, ')
           ..write('indoor: $indoor, ')
+          ..write('machine: $machine, ')
           ..write('routeId: $routeId')
           ..write(')'))
         .toString();
@@ -1154,6 +1197,7 @@ class Run extends DataClass implements Insertable<Run> {
     maxHr,
     hrSource,
     indoor,
+    machine,
     routeId,
   );
   @override
@@ -1174,6 +1218,7 @@ class Run extends DataClass implements Insertable<Run> {
           other.maxHr == this.maxHr &&
           other.hrSource == this.hrSource &&
           other.indoor == this.indoor &&
+          other.machine == this.machine &&
           other.routeId == this.routeId);
 }
 
@@ -1192,6 +1237,7 @@ class RunsCompanion extends UpdateCompanion<Run> {
   final Value<int?> maxHr;
   final Value<HrSourceKind?> hrSource;
   final Value<bool> indoor;
+  final Value<IndoorMachine?> machine;
   final Value<String?> routeId;
   final Value<int> rowid;
   const RunsCompanion({
@@ -1209,6 +1255,7 @@ class RunsCompanion extends UpdateCompanion<Run> {
     this.maxHr = const Value.absent(),
     this.hrSource = const Value.absent(),
     this.indoor = const Value.absent(),
+    this.machine = const Value.absent(),
     this.routeId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -1227,6 +1274,7 @@ class RunsCompanion extends UpdateCompanion<Run> {
     this.maxHr = const Value.absent(),
     this.hrSource = const Value.absent(),
     this.indoor = const Value.absent(),
+    this.machine = const Value.absent(),
     this.routeId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : startedAt = Value(startedAt),
@@ -1246,6 +1294,7 @@ class RunsCompanion extends UpdateCompanion<Run> {
     Expression<int>? maxHr,
     Expression<String>? hrSource,
     Expression<bool>? indoor,
+    Expression<String>? machine,
     Expression<String>? routeId,
     Expression<int>? rowid,
   }) {
@@ -1264,6 +1313,7 @@ class RunsCompanion extends UpdateCompanion<Run> {
       if (maxHr != null) 'max_hr': maxHr,
       if (hrSource != null) 'hr_source': hrSource,
       if (indoor != null) 'indoor': indoor,
+      if (machine != null) 'machine': machine,
       if (routeId != null) 'route_id': routeId,
       if (rowid != null) 'rowid': rowid,
     });
@@ -1284,6 +1334,7 @@ class RunsCompanion extends UpdateCompanion<Run> {
     Value<int?>? maxHr,
     Value<HrSourceKind?>? hrSource,
     Value<bool>? indoor,
+    Value<IndoorMachine?>? machine,
     Value<String?>? routeId,
     Value<int>? rowid,
   }) {
@@ -1302,6 +1353,7 @@ class RunsCompanion extends UpdateCompanion<Run> {
       maxHr: maxHr ?? this.maxHr,
       hrSource: hrSource ?? this.hrSource,
       indoor: indoor ?? this.indoor,
+      machine: machine ?? this.machine,
       routeId: routeId ?? this.routeId,
       rowid: rowid ?? this.rowid,
     );
@@ -1356,6 +1408,11 @@ class RunsCompanion extends UpdateCompanion<Run> {
     if (indoor.present) {
       map['indoor'] = Variable<bool>(indoor.value);
     }
+    if (machine.present) {
+      map['machine'] = Variable<String>(
+        $RunsTable.$convertermachinen.toSql(machine.value),
+      );
+    }
     if (routeId.present) {
       map['route_id'] = Variable<String>(routeId.value);
     }
@@ -1382,6 +1439,7 @@ class RunsCompanion extends UpdateCompanion<Run> {
           ..write('maxHr: $maxHr, ')
           ..write('hrSource: $hrSource, ')
           ..write('indoor: $indoor, ')
+          ..write('machine: $machine, ')
           ..write('routeId: $routeId, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -3710,6 +3768,7 @@ typedef $$RunsTableCreateCompanionBuilder = RunsCompanion Function({
   Value<int?> maxHr,
   Value<HrSourceKind?> hrSource,
   Value<bool> indoor,
+  Value<IndoorMachine?> machine,
   Value<String?> routeId,
   Value<int> rowid,
 });
@@ -3728,6 +3787,7 @@ typedef $$RunsTableUpdateCompanionBuilder = RunsCompanion Function({
   Value<int?> maxHr,
   Value<HrSourceKind?> hrSource,
   Value<bool> indoor,
+  Value<IndoorMachine?> machine,
   Value<String?> routeId,
   Value<int> rowid,
 });
@@ -3888,6 +3948,12 @@ class $$RunsTableFilterComposer extends Composer<_$AppDatabase, $RunsTable> {
   ColumnFilters<bool> get indoor => $composableBuilder(
     column: $table.indoor,
     builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<IndoorMachine?, IndoorMachine, String>
+  get machine => $composableBuilder(
+    column: $table.machine,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
   $$RoutesTableFilterComposer get routeId {
@@ -4067,6 +4133,11 @@ class $$RunsTableOrderingComposer extends Composer<_$AppDatabase, $RunsTable> {
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get machine => $composableBuilder(
+    column: $table.machine,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$RoutesTableOrderingComposer get routeId {
     final $$RoutesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -4145,6 +4216,9 @@ class $$RunsTableAnnotationComposer
 
   GeneratedColumn<bool> get indoor =>
       $composableBuilder(column: $table.indoor, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<IndoorMachine?, String> get machine =>
+      $composableBuilder(column: $table.machine, builder: (column) => column);
 
   $$RoutesTableAnnotationComposer get routeId {
     final $$RoutesTableAnnotationComposer composer = $composerBuilder(
@@ -4292,6 +4366,7 @@ class $$RunsTableTableManager
                 Value<int?> maxHr = const Value.absent(),
                 Value<HrSourceKind?> hrSource = const Value.absent(),
                 Value<bool> indoor = const Value.absent(),
+                Value<IndoorMachine?> machine = const Value.absent(),
                 Value<String?> routeId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RunsCompanion(
@@ -4309,6 +4384,7 @@ class $$RunsTableTableManager
                 maxHr: maxHr,
                 hrSource: hrSource,
                 indoor: indoor,
+                machine: machine,
                 routeId: routeId,
                 rowid: rowid,
               ),
@@ -4328,6 +4404,7 @@ class $$RunsTableTableManager
                 Value<int?> maxHr = const Value.absent(),
                 Value<HrSourceKind?> hrSource = const Value.absent(),
                 Value<bool> indoor = const Value.absent(),
+                Value<IndoorMachine?> machine = const Value.absent(),
                 Value<String?> routeId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RunsCompanion.insert(
@@ -4345,6 +4422,7 @@ class $$RunsTableTableManager
                 maxHr: maxHr,
                 hrSource: hrSource,
                 indoor: indoor,
+                machine: machine,
                 routeId: routeId,
                 rowid: rowid,
               ),

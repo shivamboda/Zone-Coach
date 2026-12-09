@@ -27,6 +27,10 @@ mixin SyncColumns on Table {
 /// offered for recovery on next launch.
 enum RunStatus { recording, completed, discarded }
 
+/// The machine of an indoor session. Null on older indoor rows means
+/// treadmill (the only kind before schema v3).
+enum IndoorMachine { treadmill, elliptical, bike }
+
 /// Where heart-rate data came from. Shown to the user wherever HR appears.
 enum HrSourceKind { ble, healthPlatform, simulated }
 
@@ -46,8 +50,12 @@ class Runs extends Table with SyncColumns {
   IntColumn get maxHr => integer().nullable()();
   TextColumn get hrSource => textEnum<HrSourceKind>().nullable()();
 
-  /// Treadmill run: no GPS. Distance is typed in by the runner at the end.
+  /// Indoor session: no GPS. Distance is typed in at the end, from the
+  /// machine's display (optional on an elliptical or bike).
   BoolColumn get indoor => boolean().withDefault(const Constant(false))();
+
+  /// Which machine, for indoor sessions (v3). See [IndoorMachine].
+  TextColumn get machine => textEnum<IndoorMachine>().nullable()();
 
   /// GhostLap route this run belongs to (null until matched).
   TextColumn get routeId => text().nullable().references(Routes, #id)();

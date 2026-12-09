@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/utils/activity.dart';
 import '../../../core/database/tables.dart';
 import '../../../core/design_system/components.dart';
 import '../../../core/design_system/fun_components.dart';
@@ -70,6 +71,7 @@ class LiveRunView extends StatelessWidget {
                     RecoveryLivePanel(
                       recovery: s.recovery!,
                       onCancel: controller.cancelRecovery,
+                      walking: s.machine?.isRunning ?? true,
                     )
                   else if (s.hasSensor)
                     _HeartRate(state: s)
@@ -270,7 +272,7 @@ class _StatusRow extends StatelessWidget {
       alignment: WrapAlignment.center,
       children: [
         if (state.indoor)
-          item('Treadmill', muted)
+          item((state.machine ?? IndoorMachine.treadmill).label, muted)
         else
           item(gpsLabel, gpsColor),
         item(hrLabel, hrColor),

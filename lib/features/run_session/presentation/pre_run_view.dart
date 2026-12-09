@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/providers.dart';
+import '../../../core/database/app_database.dart';
+import '../../../core/utils/activity.dart';
 import '../../../core/design_system/fun_components.dart';
 import '../../../core/design_system/tokens.dart';
 import '../application/run_session_controller.dart';
@@ -24,6 +26,7 @@ class PreRunView extends ConsumerWidget {
     final sensor = ref.watch(savedSensorProvider).value;
     final voiceOn = ref.watch(voiceEnabledProvider).value ?? true;
     final indoor = ref.watch(indoorProvider).value ?? false;
+    final machine = ref.watch(machineProvider).value ?? IndoorMachine.treadmill;
 
     final muted = theme.colorScheme.onSurfaceVariant;
 
@@ -42,7 +45,7 @@ class PreRunView extends ConsumerWidget {
               ),
               ButtonSegment(
                 value: true,
-                label: Text('Treadmill'),
+                label: Text('Indoor'),
                 icon: Icon(Icons.home_rounded),
               ),
             ],
@@ -53,6 +56,31 @@ class PreRunView extends ConsumerWidget {
                       ref.read(settingsRepositoryProvider).setIndoor(s.first),
           ),
         ),
+        if (indoor) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Center(
+            child: SegmentedButton<IndoorMachine>(
+              showSelectedIcon: false,
+              style: SegmentedButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+              ),
+              segments: [
+                for (final m in IndoorMachine.values)
+                  ButtonSegment(
+                    value: m,
+                    label: Text(m.label),
+                    icon: Icon(m.icon, size: 18),
+                  ),
+              ],
+              selected: {machine},
+              onSelectionChanged: starting
+                  ? null
+                  : (s) => ref
+                        .read(settingsRepositoryProvider)
+                        .setMachine(s.first),
+            ),
+          ),
+        ],
         const SizedBox(height: AppSpacing.lg),
         Center(
           child: StartButton(
@@ -79,14 +107,17 @@ class PreRunView extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         _ZoneCoachTile(hasSensor: sensor != null),
-        // GhostLap races a route: nothing to race on a treadmill.
+        // GhostLap races a route: nothing to race indoors.
         if (!indoor) ...[
           const SizedBox(height: AppSpacing.sm),
           const _GhostTile(),
         ] else ...[
           const SizedBox(height: AppSpacing.md),
           Text(
-            'You add the distance from the treadmill when you finish.',
+            machine.isRunning
+                ? 'You add the distance from the treadmill when you finish.'
+                : 'Heart rate and time are recorded. You can add the '
+                      "machine's distance at the end if you like.",
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(color: muted),
           ),

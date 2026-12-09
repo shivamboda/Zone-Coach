@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/providers.dart';
+import '../../../core/utils/activity.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/design_system/tokens.dart';
 import '../../../core/utils/formatters.dart';
@@ -37,8 +38,10 @@ class RunListTile extends ConsumerWidget {
       Fmt.paceFrom(metres: run.distanceM, movingMs: run.movingTimeMs),
     );
     final shape = run.indoor ? null : ref.watch(runShapeProvider(run.id)).value;
-    // A treadmill run before its distance is typed in: lead with time.
-    final noDistance = run.indoor && run.distanceM == 0;
+    // Lead with time when there's no running distance: an indoor session
+    // before its distance is typed in, or an elliptical/bike session.
+    final noDistance = run.indoor && (run.distanceM == 0 || !run.isRunning);
+    final machine = run.indoorMachine;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Card(
@@ -59,9 +62,7 @@ class RunListTile extends ConsumerWidget {
                   child: shape != null && shape.length > 1
                       ? RouteShape(path: shape, strokeWidth: 2)
                       : Icon(
-                          run.indoor
-                              ? Icons.home_rounded
-                              : Icons.directions_run_rounded,
+                          machine?.icon ?? Icons.directions_run_rounded,
                           color: theme.colorScheme.primary,
                         ),
                 ),
@@ -71,7 +72,7 @@ class RunListTile extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${Fmt.runTitle(run.startedAt, indoor: run.indoor)} · '
+                        '${Fmt.runTitle(run.startedAt, noun: run.noun)} · '
                         '${Fmt.shortDate(run.startedAt)}',
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: muted,
@@ -87,9 +88,13 @@ class RunListTile extends ConsumerWidget {
                         ),
                       ),
                       Text(
-                        noDistance
+                        !noDistance
+                            ? '${Fmt.duration(run.movingTimeMs)} · $pace /km'
+                            : run.distanceM > 0
+                            ? '${machine!.label} · ${Fmt.km(run.distanceM)} km'
+                            : run.isRunning
                             ? 'Distance not added'
-                            : '${Fmt.duration(run.movingTimeMs)} · $pace /km',
+                            : machine!.label,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: muted,
                         ),

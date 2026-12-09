@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/utils/activity.dart';
 import '../../../core/database/tables.dart';
 import '../../../core/design_system/components.dart';
 import '../../../core/design_system/tokens.dart';
@@ -61,7 +62,11 @@ class RecoveryTestButton extends StatelessWidget {
                 OutlinedButton.icon(
                   onPressed: () => Navigator.pop(ctx, RecoveryMode.active),
                   icon: const Icon(Icons.directions_walk_rounded),
-                  label: const Text('Active: walk slowly'),
+                  label: Text(
+                    (controller.state.value.machine?.isRunning ?? true)
+                        ? 'Active: walk slowly'
+                        : 'Active: keep moving easily',
+                  ),
                 ),
               ],
             ),
@@ -86,11 +91,15 @@ class RecoveryLivePanel extends StatelessWidget {
   const RecoveryLivePanel({
     required this.recovery,
     required this.onCancel,
+    this.walking = true,
     super.key,
   });
 
   final RecoveryLive recovery;
   final VoidCallback onCancel;
+
+  /// Active recovery is walking, except on an elliptical or bike.
+  final bool walking;
 
   @override
   Widget build(BuildContext context) {
@@ -132,7 +141,9 @@ class RecoveryLivePanel extends StatelessWidget {
                 Text(
                   recovery.mode == RecoveryMode.passive
                       ? 'RECOVERY · STAND STILL'
-                      : 'RECOVERY · WALK EASILY',
+                      : walking
+                      ? 'RECOVERY · WALK EASILY'
+                      : 'RECOVERY · MOVE EASILY',
                   style: theme.textTheme.labelMedium?.copyWith(color: muted),
                 ),
                 const SizedBox(height: AppSpacing.xs),
