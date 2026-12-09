@@ -78,6 +78,7 @@ flutter:
   # Natural voice clips rendered by tools/voice_pack/generate.py.
   assets:
     - assets/voice/af_heart/
+    - assets/icons/
 
   # To add assets to your application, add an assets section, like this:
   # assets:
