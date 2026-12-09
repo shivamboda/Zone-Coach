@@ -25,12 +25,13 @@ abstract final class AppColors {
   static const textDark = Color(0xFFF2F4F5);
   static const textMutedDark = Color(0xFF9AA3AB);
 
-  // Neutrals — light theme: warm stone with a faint green cast so they sit
-  // with volt, never pure white.
-  static const bgLight = Color(0xFFEFF0EA);
-  static const surfaceLight = Color(0xFFF9F9F6);
-  static const surfaceHighLight = Color(0xFFE4E6DE);
-  static const outlineLight = Color(0xFFD9DCD2);
+  // Neutrals — light theme: "Bone", a warm cream (never pure white),
+  // chosen by the runner on the phone over stone, porcelain, mist, paper
+  // and chalk (D25).
+  static const bgLight = Color(0xFFF3F1EA);
+  static const surfaceLight = Color(0xFFFCFBF7);
+  static const surfaceHighLight = Color(0xFFE9E6DC);
+  static const outlineLight = Color(0xFFDEDACE);
   static const textLight = ink;
   static const textMutedLight = Color(0xFF5D6268);
 
