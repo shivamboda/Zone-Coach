@@ -47,7 +47,7 @@ void main() {
     expect(IndoorMachine.bike.noun, 'bike workout');
   });
 
-  test('weekly distance counts running only; time counts everything', () {
+  test('weekly: running and machine km apart; time counts everything', () {
     final s = RunRepository.summarise([
       run(day: 0, metres: 3000), // outdoor run
       run(day: 1, metres: 2000, indoor: true), // treadmill (pre-v3 row)
@@ -61,6 +61,10 @@ void main() {
     ], weekStart: DateTime(2026, 12, 7));
     expect(s.distanceM, 5000);
     expect(s.dailyDistanceM, [3000, 2000, 0, 0, 0, 0, 0]);
+    expect(s.machineDistanceM, 11000);
+    expect(s.dailyMachineM, [0, 0, 2000, 9000, 0, 0, 0]);
+    // Pace from running only: 5 km in 60 min = 12:00/km.
+    expect(s.avgPaceSecPerKm, 720);
     expect(s.runCount, 4);
     expect(s.movingTimeMs, 4 * 30 * 60000);
   });

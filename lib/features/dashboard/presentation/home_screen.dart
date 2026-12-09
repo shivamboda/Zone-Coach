@@ -87,30 +87,32 @@ class HomeScreen extends ConsumerWidget {
                         color: muted,
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Semantics(
-                      label: '${Fmt.km(s.distanceM)} kilometres this week',
-                      excludeSemantics: true,
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: Fmt.km(s.distanceM),
-                              style: theme.textTheme.displayLarge,
-                            ),
-                            TextSpan(
-                              text: ' km',
-                              style: theme.textTheme.titleLarge?.copyWith(
-                                color: muted,
-                              ),
-                            ),
-                          ],
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: _Reading(
+                            label: 'Running',
+                            metres: s.distanceM,
+                            color: theme.colorScheme.primary,
+                          ),
                         ),
-                      ),
+                        Expanded(
+                          child: _Reading(
+                            label: 'Machines',
+                            metres: s.machineDistanceM,
+                            color: theme.brightness == Brightness.dark
+                                ? AppColors.machineDark
+                                : AppColors.machineLight,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: AppSpacing.md),
+                    const SizedBox(height: AppSpacing.lg),
                     WeekBars(
                       values: s.dailyDistanceM,
+                      machine: s.dailyMachineM,
                       todayIndex: now.weekday - 1,
                     ),
                     const SizedBox(height: AppSpacing.lg),
@@ -144,7 +146,7 @@ class HomeScreen extends ConsumerWidget {
             const SizedBox(height: AppSpacing.md),
             _StartRunCard(onTap: () => context.go('/run')),
             const SizedBox(height: AppSpacing.lg),
-            Text('Recent runs', style: theme.textTheme.titleLarge),
+            Text('Recent sessions', style: theme.textTheme.titleLarge),
             const SizedBox(height: AppSpacing.sm),
             recent.when(
               loading: () => const LinearProgressIndicator(),
@@ -244,6 +246,66 @@ class _StartRunCard extends ConsumerWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// One of the week's two headline numbers. The dot matches its bars in the
+/// chart below, so the pair doubles as the chart's legend.
+class _Reading extends StatelessWidget {
+  const _Reading({
+    required this.label,
+    required this.metres,
+    required this.color,
+  });
+
+  final String label;
+  final double metres;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return Semantics(
+      label: '$label ${Fmt.km(metres)} kilometres this week',
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: theme.textTheme.labelMedium?.copyWith(color: muted),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: Fmt.km(metres),
+                  style: theme.textTheme.displaySmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                TextSpan(
+                  text: ' km',
+                  style: theme.textTheme.titleMedium?.copyWith(color: muted),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

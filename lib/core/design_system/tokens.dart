@@ -29,6 +29,12 @@ abstract final class AppColors {
   static const textLight = Color(0xFF111417);
   static const textMutedLight = Color(0xFF5D6670);
 
+  /// Cardio machines (elliptical, bike) beside running (the accent) in
+  /// charts. Validated with the accent for colour-vision deficiency and
+  /// contrast on each mode's surface.
+  static const machineDark = Color(0xFF7C8CFF);
+  static const machineLight = Color(0xFF6E6AE8);
+
   static const danger = Color(0xFFE5484D);
   static const warning = Color(0xFFF5A524);
 

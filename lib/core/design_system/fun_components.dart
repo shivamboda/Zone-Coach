@@ -5,84 +5,187 @@ import 'package:flutter/services.dart';
 
 import 'tokens.dart';
 
-/// Seven-day bar chart (Mon → Sun). Today's bar is highlighted; days with no
-/// run show a short stub so the week's shape is always visible.
-class WeekBars extends StatelessWidget {
-  const WeekBars({required this.values, required this.todayIndex, super.key});
+/// Seven-day bar chart (Mon → Sun) with two series side by side on one
+/// scale: running (accent) and cardio machines. Days with nothing show a
+/// short stub so the week's shape is always visible. Tap a day to read its
+/// numbers below the bars (today is selected to start with).
+class WeekBars extends StatefulWidget {
+  const WeekBars({
+    required this.values,
+    required this.todayIndex,
+    this.machine,
+    super.key,
+  });
 
+  /// Running km per day (metres), Monday first.
   final List<double> values;
+
+  /// Machine km per day (metres), Monday first. Null: running only.
+  final List<double>? machine;
   final int todayIndex;
 
+  @override
+  State<WeekBars> createState() => _WeekBarsState();
+}
+
+class _WeekBarsState extends State<WeekBars> {
   static const _days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  static const _dayNames = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
+  static const _barMax = 72.0;
+
+  late int _selected = widget.todayIndex;
+
+  static String _km(double m) => (m / 1000).toStringAsFixed(2);
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final maxV = values.fold<double>(0, math.max);
     final muted = theme.colorScheme.onSurfaceVariant;
-    return Semantics(
-      label: 'Distance per day this week',
-      child: SizedBox(
-        height: 112,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            for (var i = 0; i < 7; i++)
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    if (values[i] > 0)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Text(
-                          (values[i] / 1000).toStringAsFixed(1),
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            letterSpacing: 0,
-                            color: i == todayIndex
-                                ? theme.colorScheme.onSurface
-                                : muted,
-                          ),
-                        ),
-                      ),
-                    TweenAnimationBuilder<double>(
-                      tween: Tween(
-                        begin: 0,
-                        end: maxV == 0 ? 0 : values[i] / maxV,
-                      ),
-                      duration: Duration(milliseconds: 500 + i * 60),
-                      curve: Curves.easeOutCubic,
-                      builder: (_, f, _) => Container(
-                        height: math.max(6, 64 * f),
-                        margin: const EdgeInsets.symmetric(horizontal: 6),
-                        decoration: BoxDecoration(
-                          color: values[i] > 0
-                              ? (i == todayIndex
-                                    ? theme.colorScheme.primary
-                                    : theme.colorScheme.primary.withValues(
-                                        alpha: 0.45,
-                                      ))
-                              : theme.colorScheme.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      _days[i],
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: i == todayIndex
-                            ? theme.colorScheme.onSurface
-                            : muted,
-                        letterSpacing: 0,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
+    final run = widget.values;
+    final mach = widget.machine;
+    final runColor = theme.colorScheme.primary;
+    final machColor = theme.brightness == Brightness.dark
+        ? AppColors.machineDark
+        : AppColors.machineLight;
+    final maxV = [...run, ...?mach].fold<double>(0, math.max);
+
+    Widget bar(double v, Color c, int i) => TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: maxV == 0 ? 0 : v / maxV),
+      duration: Duration(milliseconds: 500 + i * 60),
+      curve: Curves.easeOutCubic,
+      builder: (_, f, _) => Container(
+        width: 9,
+        height: math.max(4, _barMax * f),
+        decoration: BoxDecoration(
+          color: c,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
         ),
       ),
+    );
+
+    final sel = _selected;
+    final parts = [
+      if (run[sel] > 0) 'Running ${_km(run[sel])} km',
+      if ((mach?[sel] ?? 0) > 0) 'Machines ${_km(mach![sel])} km',
+    ];
+    final readout = [
+      _dayNames[sel],
+      if (parts.isEmpty) 'No sessions' else ...parts,
+    ].join('  ·  ');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          height: _barMax + 32,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (var i = 0; i < 7; i++)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: i == sel,
+                    label:
+                        '${_dayNames[i]}: running ${_km(run[i])} km'
+                        '${mach == null ? '' : ', machines ${_km(mach[i])} km'}',
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        setState(() => _selected = i);
+                      },
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              if (run[i] == 0 && (mach?[i] ?? 0) == 0)
+                                // Nothing that day: one quiet stub.
+                                Container(
+                                  width: 20,
+                                  height: 4,
+                                  decoration: BoxDecoration(
+                                    color:
+                                        theme.colorScheme.surfaceContainerHigh,
+                                    borderRadius: BorderRadius.circular(2),
+                                  ),
+                                )
+                              else ...[
+                                bar(
+                                  run[i],
+                                  run[i] > 0
+                                      ? runColor
+                                      : theme.colorScheme.surfaceContainerHigh,
+                                  i,
+                                ),
+                                if (mach != null) ...[
+                                  const SizedBox(width: 2),
+                                  bar(
+                                    mach[i],
+                                    mach[i] > 0
+                                        ? machColor
+                                        : theme
+                                              .colorScheme
+                                              .surfaceContainerHigh,
+                                    i,
+                                  ),
+                                ],
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            width: 24,
+                            height: 24,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: i == sel
+                                  ? theme.colorScheme.surfaceContainerHigh
+                                  : Colors.transparent,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Text(
+                              _days[i],
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                letterSpacing: 0,
+                                fontWeight: i == widget.todayIndex
+                                    ? FontWeight.w800
+                                    : null,
+                                color: i == sel || i == widget.todayIndex
+                                    ? theme.colorScheme.onSurface
+                                    : muted,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        ExcludeSemantics(
+          child: Text(
+            readout,
+            style: theme.textTheme.bodySmall?.copyWith(color: muted),
+          ),
+        ),
+      ],
     );
   }
 }

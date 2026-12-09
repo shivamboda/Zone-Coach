@@ -4,24 +4,43 @@ import '../../../core/utils/activity.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/formatters.dart';
 
-/// Summary of running in a calendar week (Monday 00:00 → next Monday).
+/// Summary of a calendar week (Monday 00:00 → next Monday). Running
+/// (outdoor and treadmill) and cardio machines (elliptical, bike) are kept
+/// apart: a machine's km is its own estimate, not running distance.
 class WeeklySummary {
   const WeeklySummary({
     required this.distanceM,
     required this.runCount,
     required this.movingTimeMs,
+    this.runningTimeMs = 0,
+    this.machineDistanceM = 0,
     this.dailyDistanceM = const [0, 0, 0, 0, 0, 0, 0],
+    this.dailyMachineM = const [0, 0, 0, 0, 0, 0, 0],
   });
 
-  /// Distance per day, Monday first (7 entries).
+  /// Running distance per day, Monday first (7 entries).
   final List<double> dailyDistanceM;
 
+  /// Machine distance per day, Monday first (7 entries).
+  final List<double> dailyMachineM;
+
+  /// Running distance (outdoor + treadmill).
   final double distanceM;
+
+  /// Elliptical and bike distance (as typed in from the machine).
+  final double machineDistanceM;
+
+  /// All sessions, running and machines.
   final int runCount;
+
+  /// Time of all sessions.
   final int movingTimeMs;
 
+  /// Time of running sessions only (for pace).
+  final int runningTimeMs;
+
   double? get avgPaceSecPerKm =>
-      Fmt.paceFrom(metres: distanceM, movingMs: movingTimeMs);
+      Fmt.paceFrom(metres: distanceM, movingMs: runningTimeMs);
 
   static const empty = WeeklySummary(
     distanceM: 0,
@@ -70,23 +89,34 @@ class RunRepository {
 
   static WeeklySummary summarise(List<Run> runs, {DateTime? weekStart}) {
     var distance = 0.0;
+    var machine = 0.0;
     var moving = 0;
+    var running = 0;
     final daily = List<double>.filled(7, 0);
+    final dailyMachine = List<double>.filled(7, 0);
     for (final r in runs) {
       moving += r.movingTimeMs;
-      // Running distance only: an elliptical's or bike's "km" isn't.
-      if (!r.isRunning) continue;
-      distance += r.distanceM;
-      if (weekStart != null) {
-        final day = r.startedAt.difference(weekStart).inDays;
-        if (day >= 0 && day < 7) daily[day] += r.distanceM;
+      final day = weekStart == null
+          ? -1
+          : r.startedAt.difference(weekStart).inDays;
+      final inWeek = day >= 0 && day < 7;
+      if (r.isRunning) {
+        distance += r.distanceM;
+        running += r.movingTimeMs;
+        if (inWeek) daily[day] += r.distanceM;
+      } else {
+        machine += r.distanceM;
+        if (inWeek) dailyMachine[day] += r.distanceM;
       }
     }
     return WeeklySummary(
       distanceM: distance,
+      machineDistanceM: machine,
       runCount: runs.length,
       movingTimeMs: moving,
+      runningTimeMs: running,
       dailyDistanceM: daily,
+      dailyMachineM: dailyMachine,
     );
   }
 }

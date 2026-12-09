@@ -53,7 +53,8 @@ void main() {
   testWidgets('starts on Home with an honest empty week', (tester) async {
     await pumpApp(tester);
     expect(find.text('THIS WEEK'), findsOneWidget);
-    expect(find.text('0.00 km', findRichText: true), findsOneWidget);
+    // Running and machines, both honestly zero.
+    expect(find.text('0.00 km', findRichText: true), findsNWidgets(2));
     expect(find.text('--:-- /km', findRichText: true), findsOneWidget);
   });
 
