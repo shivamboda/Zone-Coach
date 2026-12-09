@@ -2,30 +2,34 @@ import 'package:flutter/material.dart';
 
 import 'tokens.dart';
 
-/// Builds the app's [ThemeData] from [AppColors] tokens. The app is dark
-/// only (D23).
+/// Builds the light and dark [ThemeData] from [AppColors] tokens.
 ///
 /// We use the platform's system font (Roboto / San Francisco) rather than a
 /// downloaded web font: it renders crisply, costs nothing, and the app never
 /// has to contact a font server — consistent with our no-network-by-default
 /// privacy stance.
 abstract final class AppTheme {
-  static ThemeData dark() {
-    const brightness = Brightness.dark;
-    const accent = AppColors.accentDark;
-    const bg = AppColors.bgDark;
-    const surface = AppColors.surfaceDark;
-    const surfaceHigh = AppColors.surfaceHighDark;
-    const outline = AppColors.outlineDark;
-    const text = AppColors.textDark;
-    const muted = AppColors.textMutedDark;
+  static ThemeData light() => _build(Brightness.light);
+  static ThemeData dark() => _build(Brightness.dark);
+
+  static ThemeData _build(Brightness brightness) {
+    final isDark = brightness == Brightness.dark;
+    final accent = isDark ? AppColors.accentDark : AppColors.accentLight;
+    final bg = isDark ? AppColors.bgDark : AppColors.bgLight;
+    final surface = isDark ? AppColors.surfaceDark : AppColors.surfaceLight;
+    final surfaceHigh = isDark
+        ? AppColors.surfaceHighDark
+        : AppColors.surfaceHighLight;
+    final outline = isDark ? AppColors.outlineDark : AppColors.outlineLight;
+    final text = isDark ? AppColors.textDark : AppColors.textLight;
+    final muted = isDark ? AppColors.textMutedDark : AppColors.textMutedLight;
 
     final scheme = ColorScheme(
       brightness: brightness,
       primary: accent,
-      onPrimary: AppColors.onVolt,
+      onPrimary: isDark ? AppColors.onVolt : Colors.white,
       secondary: accent,
-      onSecondary: AppColors.bgDark,
+      onSecondary: isDark ? AppColors.bgDark : Colors.white,
       error: AppColors.danger,
       onError: Colors.white,
       surface: surface,
@@ -49,8 +53,50 @@ abstract final class AppTheme {
 
     final textTheme = _textTheme(base.textTheme, text, muted);
 
+    // Controls: volt-on-dark in dark mode; ink in light mode (volt stays for
+    // the big filled buttons, with ink text on it).
+    final control = isDark ? AppColors.volt : AppColors.ink;
+    final onControl = isDark ? AppColors.onVolt : Colors.white;
+
     return base.copyWith(
       textTheme: textTheme,
+      extensions: [isDark ? AppPalette.dark : AppPalette.light],
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? control : null,
+          ),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? onControl : text,
+          ),
+          iconColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? onControl : text,
+          ),
+          side: WidgetStatePropertyAll(BorderSide(color: outline)),
+        ),
+      ),
+      switchTheme: SwitchThemeData(
+        trackColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? control : surfaceHigh,
+        ),
+        thumbColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected)
+              ? (isDark ? AppColors.onVolt : AppColors.volt)
+              : muted,
+        ),
+        trackOutlineColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? control : outline,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: isDark ? AppColors.volt : AppColors.ink,
+          textStyle: textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(color: control),
       appBarTheme: AppBarTheme(
         backgroundColor: bg,
         foregroundColor: text,
@@ -66,14 +112,27 @@ abstract final class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadii.card),
           // Dark mode: filled cards, no outline (cleaner). Light: hairline.
-          side: BorderSide.none,
+          side: isDark ? BorderSide.none : BorderSide(color: outline),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: surface,
-        indicatorColor: accent.withValues(alpha: 0.2),
+        indicatorColor: isDark
+            ? accent.withValues(alpha: 0.2)
+            : AppColors.volt.withValues(alpha: 0.55),
         surfaceTintColor: Colors.transparent,
         height: 68,
+        // Light: ink icons (white on the volt pill was hard to see). Dark
+        // keeps Material's default.
+        iconTheme: isDark
+            ? null
+            : WidgetStateProperty.resolveWith(
+                (st) => IconThemeData(
+                  color: st.contains(WidgetState.selected)
+                      ? AppColors.ink
+                      : muted,
+                ),
+              ),
         labelTextStyle: WidgetStatePropertyAll(
           textTheme.labelMedium?.copyWith(letterSpacing: 0.2, fontSize: 12),
         ),

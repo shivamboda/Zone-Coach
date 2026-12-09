@@ -416,7 +416,7 @@ class _ZoneTimes extends StatelessWidget {
                             : c.maxWidth * times[z].inSeconds / longest,
                         height: 20,
                         decoration: BoxDecoration(
-                          color: AppColors.zones[z - 1],
+                          color: AppPalette.of(context).zone(z),
                           borderRadius: BorderRadius.circular(6),
                         ),
                       ),

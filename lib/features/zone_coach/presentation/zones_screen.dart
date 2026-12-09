@@ -177,7 +177,7 @@ class _ZoneRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = AppColors.zones[zone - 1];
+    final color = AppPalette.of(context).zone(zone);
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Card(

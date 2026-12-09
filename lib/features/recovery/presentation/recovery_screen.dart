@@ -13,8 +13,9 @@ import '../../history/data/run_repository.dart';
 import '../domain/recovery_test.dart';
 
 /// Colours for the two recovery measures, used consistently everywhere.
-const kOneMinColor = AppColors.volt;
-const kTwoMinColor = Color(0xFF4EA8DE);
+/// Recovery chart series colours, from the theme's palette.
+Color oneMinColor(BuildContext context) => AppPalette.of(context).data;
+Color twoMinColor(BuildContext context) => AppPalette.of(context).twoMin;
 
 class RecoveryScreen extends ConsumerStatefulWidget {
   const RecoveryScreen({super.key});
@@ -152,14 +153,14 @@ class _Latest extends StatelessWidget {
                 child: _BigDrop(
                   label: '1 MIN',
                   value: d60,
-                  color: kOneMinColor,
+                  color: oneMinColor(context),
                 ),
               ),
               Expanded(
                 child: _BigDrop(
                   label: '2 MIN',
                   value: d120,
-                  color: kTwoMinColor,
+                  color: twoMinColor(context),
                 ),
               ),
             ],
@@ -326,8 +327,8 @@ class _TrendChart extends StatelessWidget {
               minY: minY,
               maxY: maxY == minY ? minY + step : maxY,
               lineBarsData: [
-                line((s) => s.hr60, kOneMinColor),
-                line((s) => s.hr120, kTwoMinColor),
+                line((s) => s.hr60, oneMinColor(context)),
+                line((s) => s.hr120, twoMinColor(context)),
               ],
               gridData: FlGridData(
                 drawVerticalLine: false,
@@ -445,7 +446,7 @@ class _SessionTile extends StatelessWidget {
               children: [
                 IconTile(
                   icon: Icons.monitor_heart_rounded,
-                  color: complete ? kOneMinColor : muted,
+                  color: complete ? oneMinColor(context) : muted,
                 ),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(

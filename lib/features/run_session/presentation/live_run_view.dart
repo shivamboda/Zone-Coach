@@ -33,7 +33,7 @@ class LiveRunView extends StatelessWidget {
         final glow = paused || s.autoPaused
             ? AppColors.warning
             : (s.currentZone != null && s.currentZone! > 0
-                  ? AppColors.zones[s.currentZone! - 1]
+                  ? AppPalette.of(context).zone(s.currentZone!)
                   : theme.colorScheme.primary);
         return DecoratedBox(
           // One soft glow from the top, tinted by state: running vs paused.

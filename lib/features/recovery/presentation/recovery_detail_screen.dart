@@ -8,7 +8,7 @@ import '../../../core/design_system/components.dart';
 import '../../../core/design_system/tokens.dart';
 import '../../../core/utils/formatters.dart';
 import '../data/recovery_repository.dart';
-import 'recovery_screen.dart' show kOneMinColor, kTwoMinColor;
+import 'recovery_screen.dart' show oneMinColor, twoMinColor;
 
 class _DetailData {
   const _DetailData(this.session, this.curve, this.best, this.bestCurve);
@@ -211,8 +211,8 @@ class _CurveChart extends StatelessWidget {
               ],
               extraLinesData: ExtraLinesData(
                 verticalLines: [
-                  mark(60, kOneMinColor),
-                  mark(120, kTwoMinColor),
+                  mark(60, oneMinColor(context)),
+                  mark(120, twoMinColor(context)),
                 ],
               ),
               gridData: const FlGridData(show: false),

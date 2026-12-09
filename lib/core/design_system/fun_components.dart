@@ -51,8 +51,8 @@ class _WeekBarsState extends State<WeekBars> {
     final muted = theme.colorScheme.onSurfaceVariant;
     final run = widget.values;
     final mach = widget.machine;
-    final runColor = theme.colorScheme.primary;
-    const machColor = AppColors.machine;
+    final runColor = AppPalette.of(context).data;
+    final machColor = AppPalette.of(context).machine;
     final maxV = [...run, ...?mach].fold<double>(0, math.max);
 
     Widget bar(double v, Color c, int i) => TweenAnimationBuilder<double>(

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/database/app_database.dart';
@@ -40,6 +41,10 @@ final settingsRepositoryProvider = Provider(
 
 /// Injectable clock so time-dependent code (weekly totals) is testable.
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+final themeModeProvider = StreamProvider<ThemeMode>(
+  (ref) => ref.watch(settingsRepositoryProvider).watchThemeMode(),
+);
 
 final recentRunsProvider = StreamProvider(
   (ref) => ref.watch(runRepositoryProvider).watchCompletedRuns(limit: 3),

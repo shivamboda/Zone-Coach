@@ -95,14 +95,14 @@ class HomeScreen extends ConsumerWidget {
                           child: _Reading(
                             label: 'Running',
                             metres: s.distanceM,
-                            color: theme.colorScheme.primary,
+                            color: AppPalette.of(context).data,
                           ),
                         ),
                         Expanded(
                           child: _Reading(
                             label: 'Machines',
                             metres: s.machineDistanceM,
-                            color: AppColors.machine,
+                            color: AppPalette.of(context).machine,
                           ),
                         ),
                       ],

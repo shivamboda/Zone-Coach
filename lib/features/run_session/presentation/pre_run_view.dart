@@ -288,7 +288,7 @@ class _ZoneCoachTile extends ConsumerWidget {
                 IconTile(
                   icon: Icons.track_changes_rounded,
                   color: zones != null && target > 0
-                      ? AppColors.zones[target - 1]
+                      ? AppPalette.of(context).zone(target)
                       : muted,
                 ),
                 const SizedBox(width: AppSpacing.md),
@@ -325,7 +325,9 @@ class _ZoneCoachTile extends ConsumerWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 2),
                         child: _ZoneOption(
                           label: z == 0 ? 'Off' : '$z',
-                          color: z == 0 ? muted : AppColors.zones[z - 1],
+                          color: z == 0
+                              ? muted
+                              : AppPalette.of(context).zone(z),
                           selected: target == z,
                           onTap: () => ref
                               .read(settingsRepositoryProvider)

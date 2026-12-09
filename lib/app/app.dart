@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/design_system/app_theme.dart';
+import 'providers.dart';
 import 'router.dart';
 
 class ZoneCoachApp extends ConsumerStatefulWidget {
@@ -24,13 +25,13 @@ class _ZoneCoachAppState extends ConsumerState<ZoneCoachApp> {
 
   @override
   Widget build(BuildContext context) {
-    // Dark only: the design is volt on near-black (light mode was removed,
-    // D23).
+    final mode = ref.watch(themeModeProvider).value ?? ThemeMode.system;
     return MaterialApp.router(
       title: 'Zone Coach',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.dark(),
-      themeMode: ThemeMode.dark,
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: mode,
       routerConfig: _router,
     );
   }

@@ -32,6 +32,7 @@ import '../features/run_session/spoken_and_queue_test.dart' show FakeVoice;
 import '../support/test_database.dart';
 
 final _enabled = Platform.environment['SCREENSHOTS'] == '1';
+final _theme = Platform.environment['THEME'] ?? 'light';
 final _now = DateTime(2026, 12, 3, 19, 5);
 
 Future<void> _loadFonts() async {
@@ -74,6 +75,9 @@ Future<void> _seed(AppDatabase db) async {
   final s = SettingsRepository(db);
   await s.setAge(30);
   await s.setTargetZone(2);
+  if (Platform.environment['THEME'] == 'dark') {
+    await s.setThemeMode(ThemeMode.dark);
+  }
   await s.setSensor(const SavedSensor(id: 'x', name: 'Google Fitbit Air'));
   final route = await db
       .into(db.routes)
@@ -214,7 +218,7 @@ void main() {
     await settle(tester);
     await expectLater(
       find.byType(MaterialApp).first,
-      matchesGoldenFile('goldens/$name.png'),
+      matchesGoldenFile('goldens/${_theme}_$name.png'),
     );
   }
 

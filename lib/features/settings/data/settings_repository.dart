@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart' show ThemeMode;
+
 import '../../../core/database/app_database.dart';
 import '../../zone_coach/domain/hr_zones.dart';
 
@@ -39,6 +41,7 @@ class SettingsRepository {
 
   final AppDatabase _db;
 
+  static const _themeKey = 'theme_mode';
   static const _sensorIdKey = 'hr_sensor_id';
   static const _sensorNameKey = 'hr_sensor_name';
   static const _voiceKey = 'voice_enabled';
@@ -76,6 +79,16 @@ class SettingsRepository {
   static IndoorMachine _machine(String? v) => IndoorMachine.values.firstWhere(
     (m) => m.name == v,
     orElse: () => IndoorMachine.treadmill,
+  );
+
+  // ---- theme ----
+  Stream<ThemeMode> watchThemeMode() => _watch(_themeKey).map(_parseTheme);
+
+  Future<void> setThemeMode(ThemeMode mode) => _set(_themeKey, mode.name);
+
+  static ThemeMode _parseTheme(String? value) => ThemeMode.values.firstWhere(
+    (m) => m.name == value,
+    orElse: () => ThemeMode.system,
   );
 
   // ---- heart-rate sensor ----

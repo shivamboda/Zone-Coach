@@ -51,7 +51,7 @@ class ZoneBar extends StatelessWidget {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final zoneColor = currentZone != null && currentZone! > 0
-        ? AppColors.zones[currentZone! - 1]
+        ? AppPalette.of(context).zone(currentZone!)
         : muted;
     final zoneLabel = switch (currentZone) {
       null => 'No zone',
@@ -145,7 +145,7 @@ class ZoneBar extends StatelessWidget {
   }
 
   Widget _segment(ThemeData theme, int z) {
-    final color = AppColors.zones[z - 1];
+    final color = (theme.extension<AppPalette>() ?? AppPalette.dark).zone(z);
     final current = z == currentZone;
     final isTarget = z == targetZone;
     return AnimatedContainer(
