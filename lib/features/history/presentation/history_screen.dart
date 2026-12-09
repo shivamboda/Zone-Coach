@@ -82,7 +82,7 @@ class _MonthHeader extends StatelessWidget {
           Expanded(child: Text(title, style: theme.textTheme.titleLarge)),
           Text(
             '${Fmt.km(km)} km · ${runs.length} '
-            '${runs.length == 1 ? 'run' : 'runs'}',
+            '${runs.length == 1 ? 'session' : 'sessions'}',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

@@ -34,7 +34,9 @@ class PreRunView extends ConsumerWidget {
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
         const UnfinishedRunBanner(),
-        Center(
+        // Both selectors span the full width so their edges line up.
+        SizedBox(
+          width: double.infinity,
           child: SegmentedButton<bool>(
             showSelectedIcon: false,
             segments: const [
@@ -58,18 +60,20 @@ class PreRunView extends ConsumerWidget {
         ),
         if (indoor) ...[
           const SizedBox(height: AppSpacing.sm),
-          Center(
+          SizedBox(
+            width: double.infinity,
             child: SegmentedButton<IndoorMachine>(
               showSelectedIcon: false,
-              style: SegmentedButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-              ),
+              // Labels only: three icons + labels don't fit a phone's
+              // width at larger text sizes ("Treadmill" wrapped).
               segments: [
                 for (final m in IndoorMachine.values)
                   ButtonSegment(
                     value: m,
-                    label: Text(m.label),
-                    icon: Icon(m.icon, size: 18),
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(m.label, maxLines: 1, softWrap: false),
+                    ),
                   ),
               ],
               selected: {machine},

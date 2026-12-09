@@ -44,7 +44,9 @@ GoRouter buildRouter() => GoRouter(
     GoRoute(
       path: '/runs/:id',
       builder: (context, state) => Scaffold(
-        appBar: AppBar(title: const Text('Run')),
+        appBar: AppBar(
+          title: RunSummaryTitle(runId: state.pathParameters['id']!),
+        ),
         body: RunSummaryView(
           runId: state.pathParameters['id']!,
           onDone: () => context.pop(),

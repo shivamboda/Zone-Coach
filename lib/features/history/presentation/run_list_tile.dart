@@ -71,9 +71,14 @@ class RunListTile extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // Short title ("Evening run", "Evening workout"): the
+                      // machine is in the line below, and the long names
+                      // ("Evening elliptical workout · Tue 8 Dec") wrapped.
                       Text(
-                        '${Fmt.runTitle(run.startedAt, noun: run.noun)} · '
+                        '${Fmt.runTitle(run.startedAt, noun: run.isRunning ? 'run' : 'workout')} · '
                         '${Fmt.shortDate(run.startedAt)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: muted,
                           letterSpacing: 0.2,
@@ -89,12 +94,15 @@ class RunListTile extends ConsumerWidget {
                       ),
                       Text(
                         !noDistance
-                            ? '${Fmt.duration(run.movingTimeMs)} · $pace /km'
+                            ? '${machine == null ? '' : '${machine.label} · '}'
+                                  '${Fmt.duration(run.movingTimeMs)} · $pace /km'
                             : run.distanceM > 0
                             ? '${machine!.label} · ${Fmt.km(run.distanceM)} km'
                             : run.isRunning
                             ? 'Distance not added'
                             : machine!.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: muted,
                         ),

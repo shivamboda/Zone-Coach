@@ -58,12 +58,17 @@ class RunSummaryView extends ConsumerWidget {
   }
 
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
+    final run = ref.read(runDetailsProvider(runId)).value?.run;
+    final what = run == null || run.isRunning ? 'run' : 'workout';
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete this run?'),
-        content: const Text(
-          'The run, its route and heart-rate data are permanently deleted.',
+        title: Text('Delete this $what?'),
+        content: Text(
+          run != null && run.indoor
+              ? 'The $what and its heart-rate data are permanently deleted.'
+              : 'The run, its route and heart-rate data are permanently '
+                    'deleted.',
         ),
         actions: [
           TextButton(
@@ -122,10 +127,7 @@ class _Body extends StatelessWidget {
               Fmt.shortDate(run.startedAt).toUpperCase(),
               style: theme.textTheme.labelMedium?.copyWith(color: muted),
             ),
-            if (run.indoor) ...[
-              const SizedBox(width: AppSpacing.xs),
-              MachineChip(run: run),
-            ],
+            if (run.indoor) MachineChip(run: run),
           ],
         ),
         const SizedBox(height: AppSpacing.xs),
@@ -173,22 +175,34 @@ class _Body extends StatelessWidget {
           ),
         ],
         const SizedBox(height: AppSpacing.md),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: AppSpacing.sm,
-          crossAxisSpacing: AppSpacing.sm,
-          childAspectRatio: 2.1,
-          children: [
-            _StatCard(label: 'Time', value: Fmt.duration(run.movingTimeMs)),
-            if (run.isRunning)
-              _StatCard(label: 'Avg pace', value: Fmt.pace(pace), unit: '/km'),
-            if (run.avgHr != null)
-              _StatCard(label: 'Avg HR', value: '${run.avgHr}', unit: 'bpm'),
-            if (run.maxHr != null)
-              _StatCard(label: 'Max HR', value: '${run.maxHr}', unit: 'bpm'),
-          ],
+        Builder(
+          builder: (context) {
+            final stats = [
+              _StatCard(label: 'Time', value: Fmt.duration(run.movingTimeMs)),
+              if (run.isRunning)
+                _StatCard(
+                  label: 'Avg pace',
+                  value: Fmt.pace(pace),
+                  unit: '/km',
+                ),
+              if (run.avgHr != null)
+                _StatCard(label: 'Avg HR', value: '${run.avgHr}', unit: 'bpm'),
+              if (run.maxHr != null)
+                _StatCard(label: 'Max HR', value: '${run.maxHr}', unit: 'bpm'),
+            ];
+            // Three stats (a workout has no pace) sit in one row rather than
+            // leaving a gap beside the last one.
+            final three = stats.length == 3;
+            return GridView.count(
+              crossAxisCount: three ? 3 : 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: AppSpacing.sm,
+              crossAxisSpacing: AppSpacing.sm,
+              childAspectRatio: three ? 1.3 : 2.1,
+              children: stats,
+            );
+          },
         ),
         if (run.hrSource == HrSourceKind.simulated) ...[
           const SizedBox(height: AppSpacing.sm),
@@ -600,7 +614,7 @@ class MachineChip extends ConsumerWidget {
         borderRadius: BorderRadius.circular(AppRadii.chip),
         onTap: () => _change(context, ref, machine),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          padding: const EdgeInsets.fromLTRB(6, 2, 2, 2),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -645,5 +659,17 @@ class MachineChip extends ConsumerWidget {
     if (picked == null || picked == current) return;
     await ref.read(runRecorderProvider).setMachine(run.id, picked);
     ref.invalidate(runDetailsProvider(run.id));
+  }
+}
+
+/// App bar title for a saved session: "Run" or "Workout".
+class RunSummaryTitle extends ConsumerWidget {
+  const RunSummaryTitle({required this.runId, super.key});
+  final String runId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final run = ref.watch(runDetailsProvider(runId)).value?.run;
+    return Text(run == null || run.isRunning ? 'Run' : 'Workout');
   }
 }
