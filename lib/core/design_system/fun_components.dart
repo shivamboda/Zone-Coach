@@ -446,15 +446,18 @@ class IconTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = color ?? Theme.of(context).colorScheme.primary;
+    final t = accentTint(
+      context,
+      color ?? Theme.of(context).colorScheme.primary,
+    );
     return Container(
       width: 44,
       height: 44,
       decoration: BoxDecoration(
-        color: c.withValues(alpha: 0.15),
+        color: t.fill,
         borderRadius: BorderRadius.circular(14),
       ),
-      child: Icon(icon, color: c),
+      child: Icon(icon, color: t.fg),
     );
   }
 }

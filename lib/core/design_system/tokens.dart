@@ -84,6 +84,22 @@ abstract final class AppRadii {
 
 /// Colours that differ between light and dark beyond the [ColorScheme]:
 /// data marks and the zone colours. Read with `AppPalette.of(context)`.
+/// Fill and foreground for an accent-tinted tile or badge. Dark mode tints
+/// [color] itself. In light mode the accent (ink) becomes a soft volt fill
+/// with ink on top, so volt shows up as it does in the dark theme; other
+/// colours (warnings, machines) tint as usual.
+({Color fill, Color fg}) accentTint(
+  BuildContext context,
+  Color color, {
+  double alpha = 0.15,
+}) {
+  final light = Theme.of(context).brightness == Brightness.light;
+  if (light && color == AppColors.ink) {
+    return (fill: AppColors.volt.withValues(alpha: 0.55), fg: AppColors.ink);
+  }
+  return (fill: color.withValues(alpha: alpha), fg: color);
+}
+
 /// Validated with the dataviz palette checks on each mode's card surface.
 @immutable
 class AppPalette extends ThemeExtension<AppPalette> {

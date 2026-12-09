@@ -166,19 +166,20 @@ class StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = accentTint(context, color);
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,
         vertical: AppSpacing.xs,
       ),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
+        color: t.fill,
         borderRadius: BorderRadius.circular(AppRadii.chip),
       ),
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelMedium
-            ?.copyWith(color: color, letterSpacing: 0.6),
+            ?.copyWith(color: t.fg, letterSpacing: 0.6),
       ),
     );
   }
@@ -212,10 +213,14 @@ class GuideEmptyState extends StatelessWidget {
             width: 96,
             height: 96,
             decoration: BoxDecoration(
-              color: theme.colorScheme.primary.withValues(alpha: 0.15),
+              color: accentTint(context, theme.colorScheme.primary).fill,
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, size: 48, color: theme.colorScheme.primary),
+            child: Icon(
+              icon,
+              size: 48,
+              color: accentTint(context, theme.colorScheme.primary).fg,
+            ),
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
@@ -240,12 +245,12 @@ class GuideEmptyState extends StatelessWidget {
                       children: [
                         CircleAvatar(
                           radius: 14,
-                          backgroundColor: theme.colorScheme.primary,
-                          foregroundColor: theme.colorScheme.onPrimary,
+                          backgroundColor: AppColors.volt,
+                          foregroundColor: AppColors.onVolt,
                           child: Text(
                             '${i + 1}',
                             style: theme.textTheme.labelLarge?.copyWith(
-                              color: theme.colorScheme.onPrimary,
+                              color: AppColors.onVolt,
                             ),
                           ),
                         ),

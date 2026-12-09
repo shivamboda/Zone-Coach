@@ -53,10 +53,9 @@ abstract final class AppTheme {
 
     final textTheme = _textTheme(base.textTheme, text, muted);
 
-    // Controls: volt-on-dark in dark mode; ink in light mode (volt stays for
-    // the big filled buttons, with ink text on it).
-    final control = isDark ? AppColors.volt : AppColors.ink;
-    final onControl = isDark ? AppColors.onVolt : Colors.white;
+    // Selected controls are volt with dark text in both themes (D26).
+    const control = AppColors.volt;
+    final onControl = isDark ? AppColors.onVolt : AppColors.ink;
 
     return base.copyWith(
       textTheme: textTheme,
@@ -99,7 +98,9 @@ abstract final class AppTheme {
           ),
         ),
       ),
-      progressIndicatorTheme: ProgressIndicatorThemeData(color: control),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: isDark ? AppColors.volt : AppColors.ink,
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: bg,
         foregroundColor: text,
@@ -120,9 +121,7 @@ abstract final class AppTheme {
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: surface,
-        indicatorColor: isDark
-            ? accent.withValues(alpha: 0.2)
-            : AppColors.volt.withValues(alpha: 0.55),
+        indicatorColor: isDark ? accent.withValues(alpha: 0.2) : AppColors.volt,
         surfaceTintColor: Colors.transparent,
         height: 68,
         // Light: ink icons (white on the volt pill was hard to see). Dark

@@ -57,7 +57,9 @@ class RunListTile extends ConsumerWidget {
                   width: 56,
                   height: 56,
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHigh,
+                    color: theme.brightness == Brightness.light
+                        ? accentTint(context, theme.colorScheme.primary).fill
+                        : theme.colorScheme.surfaceContainerHigh,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: shape != null && shape.length > 1
