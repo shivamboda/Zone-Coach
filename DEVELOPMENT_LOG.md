@@ -1,5 +1,10 @@
 # Development Log
 
+## 2026-12-10 — Tester APK and tutorial video
+- Tester builds: `flutter build apk --release --split-per-abi`, then share `app-arm64-v8a-release.apk` (49 MB, renamed `ZoneCoach-beta.apk`); the universal APK (91 MB) is the fallback for 32-bit phones. Split builds get versionCode 2000 + build number (arm64 = 2001), so keep building testers' APKs this way: a universal build (versionCode 1) would not install over them. Still signed with this PC's debug key until Play release signing is set up.
+- Installed the tester APK over the S24 build: data kept, app opens.
+- Tutorial video for testers in `tools/tutorial_video` (Remotion, Kokoro voice, word-timed captions).
+
 ## 2026-12-09 — Elliptical and walk review (first cue logs)
 - 8 Dec elliptical (Treadmill mode, zone 3 = 134–153, 2.00 km typed): HR every second, in zone from about 1:40 to the recovery test, max 154, 880 of 1018 s in zone. The cue log shows only the 5- and 10-minute praise, which is right. The recovery test held the run clock as designed (moving 15:06, elapsed 17:17) and left the run paused; active test 153 → 133 → 118 (−20, −35). A "below zone" cue during the test was logged as muted.
 - 6 Dec walk (Outdoor, zone 2, 1.02 km, 12:18): real GPS (about 5 m), walking speed on Route 1. "Below zone" at 3:00, 4:01 and 5:01 while HR climbed 108 → 114, back in zone 2 at 5:31, then steady 115–123. GhostLap raced the 6:22/km run: 3:28 to about 6 minutes behind, HR 21–53 lower, all in the natural voice.
