@@ -117,6 +117,9 @@ final runSessionProvider = Provider<RunSessionController>((ref) {
   return c;
 });
 
+final welcomeSeenProvider = StreamProvider(
+  (ref) => ref.watch(settingsRepositoryProvider).watchWelcomeSeen(),
+);
 final setupHiddenProvider = StreamProvider(
   (ref) => ref.watch(settingsRepositoryProvider).watchSetupHidden(),
 );

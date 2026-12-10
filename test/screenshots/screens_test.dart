@@ -241,6 +241,9 @@ void main() {
         : Brightness.light;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     await pumpApp(tester);
+    await shot(tester, '00_welcome');
+    await tester.tap(find.text('Get started'));
+    await settle(tester);
     await shot(tester, '01_home');
     await tester.tap(find.text('Add your age'));
     await settle(tester);

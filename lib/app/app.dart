@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/design_system/app_theme.dart';
+import '../features/onboarding/welcome_screen.dart';
 import 'providers.dart';
 import 'router.dart';
 
@@ -33,6 +34,7 @@ class _ZoneCoachAppState extends ConsumerState<ZoneCoachApp> {
       darkTheme: AppTheme.dark(),
       themeMode: mode,
       routerConfig: _router,
+      builder: (context, child) => WelcomeGate(child: child!),
     );
   }
 }

@@ -23,7 +23,8 @@ void main() {
   });
   tearDown(() => db.close());
 
-  Future<void> pumpApp(WidgetTester tester) async {
+  Future<void> pumpApp(WidgetTester tester, {bool welcomed = true}) async {
+    if (welcomed) await SettingsRepository(db).setWelcomeSeen();
     final voice = FakeVoice();
     await tester.pumpWidget(
       ProviderScope(
@@ -56,6 +57,30 @@ void main() {
     // Running and machines, both honestly zero.
     expect(find.text('0.00 km', findRichText: true), findsNWidgets(2));
     expect(find.text('--:-- /km', findRichText: true), findsOneWidget);
+  });
+
+  group('Welcome screen', () {
+    testWidgets('a fresh install sees it once', (tester) async {
+      await pumpApp(tester, welcomed: false);
+      expect(
+        find.text('Your heart-rate coach, in your earbuds.'),
+        findsOneWidget,
+      );
+      expect(find.text('THIS WEEK'), findsNothing);
+
+      await tester.tap(find.text('Get started'));
+      await tester.pumpAndSettle();
+      expect(find.text('THIS WEEK'), findsOneWidget);
+      expect(find.text('GET SET UP'), findsOneWidget);
+      expect(await SettingsRepository(db).getWelcomeSeen(), isTrue);
+    });
+
+    testWidgets('people updating with runs skip it', (tester) async {
+      await insertRun(db, startedAt: DateTime(2026, 11, 20));
+      await pumpApp(tester, welcomed: false);
+      expect(find.text('Get started'), findsNothing);
+      expect(find.text('THIS WEEK'), findsOneWidget);
+    });
   });
 
   group('Get set up card', () {

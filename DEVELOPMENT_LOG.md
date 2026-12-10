@@ -5,6 +5,7 @@
 - Installed the tester APK over the S24 build: data kept, app opens.
 - Tutorial video for testers in `tools/tutorial_video` (Remotion, Kokoro voice, word-timed captions).
 - "Get set up" checklist on Home for new users (D27); first-launch screens render with `FIRST_RUN=1` in the screenshot test. Build 1.0.0+3 (tester APK versionCode 2003): the age step asks for age in a sheet on Home.
+- One-time welcome screen on a fresh install (D28). Build 1.0.0+4 (tester APK versionCode 2004).
 
 ## 2026-12-09 — Elliptical and walk review (first cue logs)
 - 8 Dec elliptical (Treadmill mode, zone 3 = 134–153, 2.00 km typed): HR every second, in zone from about 1:40 to the recovery test, max 154, 880 of 1018 s in zone. The cue log shows only the 5- and 10-minute praise, which is right. The recovery test held the run clock as designed (moving 15:06, elapsed 17:17) and left the run paused; active test 153 → 133 → 118 (−20, −35). A "below zone" cue during the test was logged as muted.

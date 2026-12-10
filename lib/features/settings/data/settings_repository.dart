@@ -49,6 +49,7 @@ class SettingsRepository {
   static const _indoorKey = 'run_indoor';
   static const _machineKey = 'indoor_machine';
   static const _setupHiddenKey = 'setup_hidden';
+  static const _welcomeSeenKey = 'welcome_seen';
 
   // ---- generic helpers ----
   Stream<String?> _watch(String key) {
@@ -91,6 +92,13 @@ class SettingsRepository {
     (m) => m.name == value,
     orElse: () => ThemeMode.system,
   );
+
+  // ---- first launch ----
+  /// True once the user tapped "Get started" on the welcome screen.
+  Stream<bool> watchWelcomeSeen() =>
+      _watch(_welcomeSeenKey).map((v) => v == 'true');
+  Future<bool> getWelcomeSeen() async => await _get(_welcomeSeenKey) == 'true';
+  Future<void> setWelcomeSeen() => _set(_welcomeSeenKey, 'true');
 
   // ---- first-run checklist ----
   /// True once the user closed the "Get set up" card on Home.
