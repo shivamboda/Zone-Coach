@@ -16,7 +16,7 @@ abstract final class HrUuids {
 }
 
 /// Live heart rate from any device implementing the standard Bluetooth
-/// Heart Rate Service — including Fitbit Air with "Share heart rate" on.
+/// Heart Rate Service: straps, and watches or bands with sharing turned on.
 ///
 /// Reconnects automatically with increasing back-off if the link drops
 /// (e.g. the band moves out of range or the user's phone is in a pocket on
@@ -88,8 +88,8 @@ class BleHeartRateProvider implements HeartRateProvider {
       if (!hasHr) {
         _set(
           SensorStatus.failed,
-          'This device does not share heart rate. On Fitbit Air, turn on '
-          'Share heart rate in the Google Health app.',
+          'This device isn’t sharing heart rate. Turn on heart-rate '
+          'sharing on it (see the tips on the sensor screen) and try again.',
         );
         await _disconnectQuietly();
         _running = false;

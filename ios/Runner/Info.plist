@@ -29,7 +29,7 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Zone Coach uses your location during a run to measure distance and pace. Routes are stored only on this iPhone.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Zone Coach connects to your heart-rate sensor (such as Fitbit Air with Share heart rate) to read your live heart rate.</string>
+	<string>Zone Coach connects to your heart-rate sensor (a watch, band or strap with heart-rate sharing on) to read your live heart rate.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>

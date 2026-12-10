@@ -18,7 +18,7 @@ On your device only:
 | Permission | Why | When asked |
 |---|---|---|
 | Location (while using the app) | Record your route and distance during a run | When you first start a run |
-| Bluetooth (nearby devices) | Connect to your Fitbit Air or heart-rate strap | When you first connect a sensor |
+| Bluetooth (nearby devices) | Connect to your watch, band or heart-rate strap | When you first connect a sensor |
 | Notifications (Android 13+) | Show the "run in progress" notification that keeps recording alive with the screen locked | When you first start a run |
 
 The app never asks for "Allow all the time" location.

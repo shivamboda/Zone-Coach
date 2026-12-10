@@ -27,7 +27,8 @@ class FoundSensor {
       advertisesHeartRate ||
       RegExp(
         r'fitbit|air|charge|pixel|polar|garmin|hrm|wahoo|tickr|coospo|'
-        r'heart|\bhr\b|whoop|suunto|coros|scosche',
+        r'heart|\bhr\b|whoop|suunto|coros|scosche|amazfit|verity|'
+        r'forerunner|fenix|venu|galaxy watch|apple watch|broadcast',
         caseSensitive: false,
       ).hasMatch(name);
 }

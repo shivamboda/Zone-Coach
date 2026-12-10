@@ -53,7 +53,7 @@ List<StoredSplit> computeSplits(List<(DateTime, double)> points) {
 }
 
 /// How well the heart-rate sensor delivered data during a run. This is
-/// what answers "does the Fitbit Air keep broadcasting for a whole run?".
+/// what answers "does the sensor keep broadcasting for a whole run?".
 class HrQuality {
   const HrQuality({
     required this.sampleCount,

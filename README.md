@@ -1,8 +1,8 @@
 # Zone Coach
 
-An open-source, privacy-first running companion that **talks to you through your earbuds**, built around the screenless **Google Fitbit Air**. It also works with any standard Bluetooth heart-rate strap.
+An open-source, privacy-first running companion that **talks to you through your earbuds**, for **any watch, band or strap that shares heart rate over Bluetooth**: WHOOP, Garmin, Polar, COROS, Fitbit Air, chest straps and more.
 
-> ⚠️ **Beta.** Run recording, Zone Coach, the Recovery Tracker and GhostLap are built. Run recording and live Fitbit Air heart rate are tested on a Samsung Galaxy S24 Ultra. The other features are covered by automated tests and are being tested on real runs. Progress: [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md).
+> ⚠️ **Beta.** Run recording, Zone Coach, the Recovery Tracker and GhostLap are built. Run recording and live heart rate (Google Fitbit Air) are tested on a Samsung Galaxy S24 Ultra. The other features are covered by automated tests and are being tested on real runs. Progress: [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md).
 
 ## Features (all built; on-device testing in progress)
 - **Zone coaching**: spoken cues keep you in your chosen heart-rate zone, with smoothing and cooldowns so it doesn't nag.
@@ -10,7 +10,19 @@ An open-source, privacy-first running companion that **talks to you through your
 - **GhostLap**: race your previous run on the same route, with updates in your earbuds every 500 m.
 
 ## How it gets your heart rate
-In the Google Health app: **Connections → Fitbit Air → Share heart rate** (we recommend turning **Always visible** on). The band then acts like a standard Bluetooth heart-rate sensor. No Fitbit account or cloud API is involved. Health Connect and Apple Health only receive Fitbit data about 3 hours late, so they can't be used for live coaching. Details: [docs/FEASIBILITY_REPORT.md](docs/FEASIBILITY_REPORT.md).
+Zone Coach connects straight to your wearable using the standard Bluetooth Heart Rate profile, the same one gym machines use. No account or cloud API is involved. Most devices need sharing turned on first:
+
+| Device | How |
+|---|---|
+| Chest straps and armbands (Polar, Garmin HRM, Wahoo, COROS, Coospo…) | Share automatically when worn |
+| WHOOP | WHOOP app → device settings → **Heart Rate Broadcast** |
+| Garmin watches | **Broadcast Heart Rate** on the watch |
+| Google Fitbit Air | Google Health app → **Connections → Fitbit Air → Share heart rate** (turn on **Always visible**) |
+| Fitbit Charge 6 and newer trackers | Heart-rate sharing on the tracker |
+| Polar, COROS, Suunto, Amazfit watches | **Heart rate broadcast / share** in the watch settings |
+| Apple Watch, Galaxy Watch, Pixel Watch | Need a heart-rate broadcast app on the watch |
+
+Only Fitbit Air has been tested so far. Health Connect and Apple Health receive data minutes to hours late, so they can't be used for live coaching. Details: [docs/FEASIBILITY_REPORT.md](docs/FEASIBILITY_REPORT.md).
 
 ## Platform status
 | Platform | Status |
@@ -55,4 +67,4 @@ Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and ou
 Run announcements use a natural voice pre-rendered with the open-source [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) model (Apache-2.0), via [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx). Only the small audio clips ship with the app; the model runs on a developer PC. To add phrases or a different voice, see [`tools/voice_pack/generate.py`](tools/voice_pack/generate.py). The app has no other voice: every announcement is built from clips, and a test checks that every phrase, across all realistic numbers, has one.
 
 ## Licence
-[MIT](LICENSE). Not affiliated with Google or Fitbit. Fitbit is a trademark of Google LLC.
+[MIT](LICENSE). Not affiliated with any device maker. Fitbit is a trademark of Google LLC; WHOOP, Garmin, Polar, COROS, Suunto, Amazfit and Apple Watch are trademarks of their owners.

@@ -40,8 +40,8 @@ class SensorState {
   final String? message;
 }
 
-/// Anything that can supply live heart rate: a Bluetooth sensor (Fitbit Air
-/// via "Share heart rate", a chest strap…) or the developer simulator.
+/// Anything that can supply live heart rate: a Bluetooth sensor (a watch
+/// or band with heart-rate sharing on, a chest strap…) or the developer simulator.
 ///
 /// The rest of the app depends only on this interface, so new sources can
 /// be added without touching run logic.

@@ -159,7 +159,7 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: AppSpacing.lg),
           Text(
             'Zone Coach · Your data stays on this phone.\n'
-            'Not affiliated with Google or Fitbit.',
+            'Not affiliated with any device maker.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
