@@ -78,7 +78,12 @@ Future<void> _seed(AppDatabase db) async {
   if (Platform.environment['THEME'] == 'dark') {
     await s.setThemeMode(ThemeMode.dark);
   }
-  await s.setSensor(const SavedSensor(id: 'x', name: 'Google Fitbit Air'));
+  await s.setSensor(
+    SavedSensor(
+      id: 'x',
+      name: Platform.environment['SENSOR_NAME'] ?? 'Google Fitbit Air',
+    ),
+  );
   final route = await db
       .into(db.routes)
       .insertReturning(
@@ -261,46 +266,55 @@ void main() {
     }
   }, skip: !_enabled);
 
-  testWidgets('live run racing a ghost', (tester) async {
-    phone(tester);
-    await tester.runAsync(_loadFonts);
-    final c = RunSessionController(
-      location: FakeLocation(),
-      recorder: RunRecorder(db),
-      settings: SettingsRepository(db),
-      voice: FakeVoice(),
-      heartRateFactory: (_) => null,
-      timerFactory: (_, _) => NoopTimer(),
-    );
-    c.state.value = LiveRunState(
-      phase: RunPhase.running,
-      distanceM: 1240,
-      movingTime: const Duration(minutes: 6, seconds: 51),
-      currentPace: 328,
-      hrBpm: 141,
-      hrStale: false,
-      hrSource: HrSourceKind.ble,
-      hasSensor: true,
-      sensor: const SensorState(SensorStatus.connected),
-      gps: GpsQuality.good,
-      targetZone: 2,
-      currentZone: 3,
-      zoneStatus: ZoneStatus.above,
-      zones: const HrZones(187),
-      ghost: const GhostLive(label: 'Mon 30 Nov', gapSeconds: 7, gapMetres: 21),
-    );
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.dark(),
-        home: Scaffold(body: LiveRunView(controller: c)),
-      ),
-    );
-    await tester.pump(const Duration(milliseconds: 600));
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/10_live_run.png'),
-    );
-  }, skip: !_enabled);
+  for (final inZone in [false, true]) {
+    testWidgets('live run racing a ghost (in zone: $inZone)', (tester) async {
+      phone(tester);
+      await tester.runAsync(_loadFonts);
+      final c = RunSessionController(
+        location: FakeLocation(),
+        recorder: RunRecorder(db),
+        settings: SettingsRepository(db),
+        voice: FakeVoice(),
+        heartRateFactory: (_) => null,
+        timerFactory: (_, _) => NoopTimer(),
+      );
+      c.state.value = LiveRunState(
+        phase: RunPhase.running,
+        distanceM: inZone ? 1580 : 1240,
+        movingTime: inZone
+            ? const Duration(minutes: 8, seconds: 42)
+            : const Duration(minutes: 6, seconds: 51),
+        currentPace: 328,
+        hrBpm: inZone ? 124 : 141,
+        hrStale: false,
+        hrSource: HrSourceKind.ble,
+        hasSensor: true,
+        sensor: const SensorState(SensorStatus.connected),
+        gps: GpsQuality.good,
+        targetZone: 2,
+        currentZone: inZone ? 2 : 3,
+        zoneStatus: inZone ? ZoneStatus.inZone : ZoneStatus.above,
+        zones: const HrZones(187),
+        ghost: const GhostLive(
+          label: 'Mon 30 Nov',
+          gapSeconds: 7,
+          gapMetres: 21,
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.dark(),
+          home: Scaffold(body: LiveRunView(controller: c)),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/10_live_run${inZone ? '_in_zone' : ''}.png'),
+      );
+    }, skip: !_enabled);
+  }
 }
 
 /// pumpAndSettle with a cap, plus real time for database work.

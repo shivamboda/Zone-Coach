@@ -1,0 +1,63 @@
+{
+  "voice": "af_heart",
+  "speed": 1.08,
+  "scenes": [
+    {
+      "id": "intro",
+      "lines": [
+        "This is Zone Coach.",
+        "A running coach that lives in your earbuds."
+      ]
+    },
+    {
+      "id": "tracker",
+      "lines": [
+        "First, connect your tracker.",
+        {"say": "Whoop, Garmin, Polar, Fitbit, or a chest strap.", "show": "WHOOP, Garmin, Polar, Fitbit, or a chest strap."},
+        "Turn on heart-rate sharing, then pick it in the app."
+      ]
+    },
+    {
+      "id": "setup",
+      "lines": [
+        "Choose outdoor or indoor, pick your heart-rate zone, and tap Start."
+      ]
+    },
+    {
+      "id": "coach",
+      "lines": [
+        "Now put your phone away.",
+        "Zone Coach tells you when to ease off,",
+        "when you're back in the zone,",
+        "and how every kilometre went."
+      ]
+    },
+    {
+      "id": "finish",
+      "lines": [
+        "Done? Hold to finish,",
+        "and see your pace, heart rate, and time in every zone."
+      ]
+    },
+    {
+      "id": "recovery",
+      "lines": [
+        "Then try a recovery test.",
+        "The faster your heart rate drops, the fitter you're getting."
+      ]
+    },
+    {
+      "id": "ghost",
+      "lines": [
+        "Run the same route again, and race your past self with GhostLap."
+      ]
+    },
+    {
+      "id": "outro",
+      "lines": [
+        "If anything feels off, tell us your tracker and your phone.",
+        "Happy running!"
+      ]
+    }
+  ]
+}

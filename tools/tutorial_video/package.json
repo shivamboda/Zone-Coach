@@ -1,0 +1,18 @@
+{
+  "name": "zone-coach-tutorial",
+  "private": true,
+  "description": "Zone Coach tester tutorial video (Remotion). Render: npm run render",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts Tutorial out/zone-coach-tutorial.mp4 --codec h264 --crf 18",
+    "still": "remotion still src/index.ts Tutorial"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.549",
+    "@types/react": "^18.3.32",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.549",
+    "typescript": "^7.0.2"
+  }
+}
