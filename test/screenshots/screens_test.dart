@@ -33,6 +33,9 @@ import '../support/test_database.dart';
 
 final _enabled = Platform.environment['SCREENSHOTS'] == '1';
 final _theme = Platform.environment['THEME'] ?? 'light';
+final _prefix = Platform.environment['FIRST_RUN'] == '1'
+    ? 'new_$_theme'
+    : _theme;
 final _now = DateTime(2026, 12, 3, 19, 5);
 
 Future<void> _loadFonts() async {
@@ -190,7 +193,8 @@ void main() {
   Future<void> pumpApp(WidgetTester tester) async {
     await tester.runAsync(() async {
       await _loadFonts();
-      await _seed(db);
+      // FIRST_RUN=1: a brand-new install, nothing saved.
+      if (Platform.environment['FIRST_RUN'] != '1') await _seed(db);
     });
     final location = FakeLocation();
     final voice = FakeVoice();
@@ -223,9 +227,34 @@ void main() {
     await settle(tester);
     await expectLater(
       find.byType(MaterialApp).first,
-      matchesGoldenFile('goldens/${_theme}_$name.png'),
+      matchesGoldenFile('goldens/${_prefix}_$name.png'),
     );
   }
+
+  final firstRun = Platform.environment['FIRST_RUN'] == '1';
+
+  testWidgets('first launch (empty app)', (tester) async {
+    phone(tester);
+    // A new install follows the phone's light/dark setting.
+    tester.platformDispatcher.platformBrightnessTestValue = _theme == 'dark'
+        ? Brightness.dark
+        : Brightness.light;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await pumpApp(tester);
+    await shot(tester, '01_home');
+    final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
+    for (final (path, name) in [
+      ('/routes', '02_routes'),
+      ('/run', '04_prerun'),
+      ('/recovery', '05_recovery'),
+      ('/history', '07_history'),
+      ('/zones', '11_zones'),
+      ('/settings', '10_settings'),
+    ]) {
+      router.go(path);
+      await shot(tester, name);
+    }
+  }, skip: !_enabled || !firstRun);
 
   testWidgets('app screens', (tester) async {
     phone(tester);
@@ -264,7 +293,7 @@ void main() {
         await shot(tester, '${name}_scrolled');
       }
     }
-  }, skip: !_enabled);
+  }, skip: !_enabled || firstRun);
 
   for (final inZone in [false, true]) {
     testWidgets('live run racing a ghost (in zone: $inZone)', (tester) async {
