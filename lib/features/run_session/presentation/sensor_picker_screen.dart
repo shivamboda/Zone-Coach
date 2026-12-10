@@ -69,8 +69,6 @@ class _SensorPickerState extends ConsumerState<SensorPickerScreen> {
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.md),
         children: [
-          const SharingTips(),
-          const SizedBox(height: AppSpacing.md),
           if (_readiness == null)
             const Center(child: CircularProgressIndicator())
           else if (_readiness != BleReadiness.ready)
@@ -122,13 +120,15 @@ class _SensorPickerState extends ConsumerState<SensorPickerScreen> {
               Padding(
                 padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Text(
-                  'Nothing found yet. Make sure heart-rate sharing is on and '
-                  'the sensor is close to your phone.',
+                  'Nothing found yet. Make sure heart-rate sharing is on '
+                  '(see below) and the sensor is close to your phone.',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium?.copyWith(color: muted),
                 ),
               ),
           ],
+          const SizedBox(height: AppSpacing.md),
+          const SharingTips(),
           const Divider(height: AppSpacing.xl),
           if (current != null)
             ListTile(
