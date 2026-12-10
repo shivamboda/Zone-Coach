@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/design_system/components.dart';
 import '../../../core/design_system/tokens.dart';
+import '../../zone_coach/domain/hr_zones.dart';
 
 /// Where a new user is with the three things Zone Coach needs.
 class SetupProgress {
@@ -42,9 +44,10 @@ class SetupCard extends ConsumerWidget {
         hidden.value!) {
       return const SizedBox.shrink();
     }
+    final z = zones.value!;
     final p = SetupProgress(
       hasSensor: sensor.value != null,
-      hasZones: zones.value!.zones != null,
+      hasZones: z.zones != null,
       hasRun: runs.value!.isNotEmpty,
     );
     if (p.complete) return const SizedBox.shrink();
@@ -102,14 +105,20 @@ class SetupCard extends ConsumerWidget {
               done: p.hasSensor,
               title: 'Connect your tracker',
               subtitle: 'Watch, band or chest strap',
+              doneText: sensor.value?.name,
               onTap: () => context.push('/sensors'),
             ),
             _Step(
               number: 2,
               done: p.hasZones,
-              title: 'Set your heart-rate zones',
-              subtitle: 'Just your age',
-              onTap: () => context.push('/zones'),
+              title: 'Add your age',
+              subtitle: 'Sets your heart-rate zones',
+              doneText: z.age != null
+                  ? 'Age ${z.age}'
+                  : (z.measuredMaxHr != null
+                        ? 'Max heart rate ${z.measuredMaxHr}'
+                        : null),
+              onTap: () => showAgeSheet(context),
             ),
             _Step(
               number: 3,
@@ -132,6 +141,7 @@ class _Step extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.doneText,
   });
 
   final int number;
@@ -139,6 +149,9 @@ class _Step extends StatelessWidget {
   final String title;
   final String subtitle;
   final VoidCallback onTap;
+
+  /// Shown under a finished step (e.g. the tracker's name, "Age 35").
+  final String? doneText;
 
   @override
   Widget build(BuildContext context) {
@@ -186,9 +199,9 @@ class _Step extends StatelessWidget {
                       color: done ? muted : null,
                     ),
                   ),
-                  if (!done)
+                  if (!done || doneText != null)
                     Text(
-                      subtitle,
+                      done ? doneText! : subtitle,
                       style: theme.textTheme.bodySmall?.copyWith(color: muted),
                     ),
                 ],
@@ -197,6 +210,92 @@ class _Step extends StatelessWidget {
             if (!done) Icon(Icons.chevron_right_rounded, color: muted),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Asks for the user's age in a small sheet and saves it (sets the zones).
+Future<void> showAgeSheet(BuildContext context) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  showDragHandle: true,
+  builder: (_) => const _AgeSheet(),
+);
+
+class _AgeSheet extends ConsumerStatefulWidget {
+  const _AgeSheet();
+
+  @override
+  ConsumerState<_AgeSheet> createState() => _AgeSheetState();
+}
+
+class _AgeSheetState extends ConsumerState<_AgeSheet> {
+  final _age = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _age.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final n = int.tryParse(_age.text.trim());
+    if (n == null || !HrZones.isPlausibleAge(n)) {
+      setState(() => _error = 'Enter an age between 10 and 100');
+      return;
+    }
+    await ref.read(settingsRepositoryProvider).setAge(n);
+    if (mounted) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        0,
+        AppSpacing.lg,
+        MediaQuery.viewInsetsOf(context).bottom + AppSpacing.lg,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('How old are you?', style: theme.textTheme.titleLarge),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'Zone Coach uses your age to work out your heart-rate zones. '
+            'It stays on this phone.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            controller: _age,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(3),
+            ],
+            decoration: InputDecoration(
+              labelText: 'Age',
+              suffixText: 'years',
+              errorText: _error,
+            ),
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
+            onSubmitted: (_) => _save(),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          FilledButton(onPressed: _save, child: const Text('Save')),
+        ],
       ),
     );
   }

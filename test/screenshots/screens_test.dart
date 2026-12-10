@@ -242,6 +242,13 @@ void main() {
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     await pumpApp(tester);
     await shot(tester, '01_home');
+    await tester.tap(find.text('Add your age'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), '35');
+    await shot(tester, '01b_age_sheet');
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    await shot(tester, '01c_home_age_set');
     final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
     for (final (path, name) in [
       ('/routes', '02_routes'),

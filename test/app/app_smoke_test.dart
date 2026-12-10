@@ -64,7 +64,7 @@ void main() {
       expect(find.text('GET SET UP'), findsOneWidget);
       expect(find.text('0 of 3'), findsOneWidget);
       expect(find.text('Connect your tracker'), findsOneWidget);
-      expect(find.text('Set your heart-rate zones'), findsOneWidget);
+      expect(find.text('Add your age'), findsOneWidget);
       expect(find.text('Go for your first run'), findsOneWidget);
     });
 
@@ -75,8 +75,10 @@ void main() {
       await s.setAge(35);
       await tester.pumpAndSettle();
       expect(find.text('2 of 3'), findsOneWidget);
-      // Done steps drop their hint text.
+      // Done steps show what was set instead of the hint.
       expect(find.text('Watch, band or chest strap'), findsNothing);
+      expect(find.text('WHOOP'), findsOneWidget);
+      expect(find.text('Age 35'), findsOneWidget);
       expect(find.text('Zone Coach talks you through it'), findsOneWidget);
     });
 
@@ -97,11 +99,24 @@ void main() {
       expect(await SettingsRepository(db).getSetupHidden(), isTrue);
     });
 
-    testWidgets('a step opens the right screen', (tester) async {
+    testWidgets('age is asked right on Home', (tester) async {
       await pumpApp(tester);
-      await tester.tap(find.text('Set your heart-rate zones'));
+      await tester.tap(find.text('Add your age'));
       await tester.pumpAndSettle();
-      expect(find.text('Heart-rate zones'), findsOneWidget);
+      expect(find.text('How old are you?'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), '5');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter an age between 10 and 100'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), '35');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('How old are you?'), findsNothing);
+      expect(find.text('1 of 3'), findsOneWidget);
+      expect(find.text('Age 35'), findsOneWidget);
+      expect((await SettingsRepository(db).getZoneSettings()).age, 35);
     });
   });
 
