@@ -48,6 +48,7 @@ class SettingsRepository {
   static const _autoPauseKey = 'auto_pause_enabled';
   static const _indoorKey = 'run_indoor';
   static const _machineKey = 'indoor_machine';
+  static const _setupHiddenKey = 'setup_hidden';
 
   // ---- generic helpers ----
   Stream<String?> _watch(String key) {
@@ -90,6 +91,13 @@ class SettingsRepository {
     (m) => m.name == value,
     orElse: () => ThemeMode.system,
   );
+
+  // ---- first-run checklist ----
+  /// True once the user closed the "Get set up" card on Home.
+  Stream<bool> watchSetupHidden() =>
+      _watch(_setupHiddenKey).map((v) => v == 'true');
+  Future<bool> getSetupHidden() async => await _get(_setupHiddenKey) == 'true';
+  Future<void> setSetupHidden(bool hidden) => _set(_setupHiddenKey, '$hidden');
 
   // ---- heart-rate sensor ----
   Stream<SavedSensor?> watchSensor() => _watch(_sensorIdKey).asyncMap(

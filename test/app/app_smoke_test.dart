@@ -58,6 +58,53 @@ void main() {
     expect(find.text('--:-- /km', findRichText: true), findsOneWidget);
   });
 
+  group('Get set up card', () {
+    testWidgets('a new user sees three steps, none done', (tester) async {
+      await pumpApp(tester);
+      expect(find.text('GET SET UP'), findsOneWidget);
+      expect(find.text('0 of 3'), findsOneWidget);
+      expect(find.text('Connect your tracker'), findsOneWidget);
+      expect(find.text('Set your heart-rate zones'), findsOneWidget);
+      expect(find.text('Go for your first run'), findsOneWidget);
+    });
+
+    testWidgets('steps tick off as they are done', (tester) async {
+      await pumpApp(tester);
+      final s = SettingsRepository(db);
+      await s.setSensor(const SavedSensor(id: 'a', name: 'WHOOP'));
+      await s.setAge(35);
+      await tester.pumpAndSettle();
+      expect(find.text('2 of 3'), findsOneWidget);
+      // Done steps drop their hint text.
+      expect(find.text('Watch, band or chest strap'), findsNothing);
+      expect(find.text('Zone Coach talks you through it'), findsOneWidget);
+    });
+
+    testWidgets('gone once everything is done', (tester) async {
+      final s = SettingsRepository(db);
+      await s.setSensor(const SavedSensor(id: 'a', name: 'WHOOP'));
+      await s.setAge(35);
+      await insertRun(db, startedAt: DateTime(2026, 11, 20));
+      await pumpApp(tester);
+      expect(find.text('GET SET UP'), findsNothing);
+    });
+
+    testWidgets('closing it hides it for good', (tester) async {
+      await pumpApp(tester);
+      await tester.tap(find.byTooltip('Hide setup'));
+      await tester.pumpAndSettle();
+      expect(find.text('GET SET UP'), findsNothing);
+      expect(await SettingsRepository(db).getSetupHidden(), isTrue);
+    });
+
+    testWidgets('a step opens the right screen', (tester) async {
+      await pumpApp(tester);
+      await tester.tap(find.text('Set your heart-rate zones'));
+      await tester.pumpAndSettle();
+      expect(find.text('Heart-rate zones'), findsOneWidget);
+    });
+  });
+
   testWidgets('every tab opens and shows its empty state', (tester) async {
     await pumpApp(tester);
 

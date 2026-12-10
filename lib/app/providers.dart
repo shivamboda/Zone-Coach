@@ -117,6 +117,9 @@ final runSessionProvider = Provider<RunSessionController>((ref) {
   return c;
 });
 
+final setupHiddenProvider = StreamProvider(
+  (ref) => ref.watch(settingsRepositoryProvider).watchSetupHidden(),
+);
 final savedSensorProvider = StreamProvider(
   (ref) => ref.watch(settingsRepositoryProvider).watchSensor(),
 );

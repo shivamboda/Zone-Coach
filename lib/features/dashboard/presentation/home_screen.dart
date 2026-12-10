@@ -11,6 +11,7 @@ import '../../../core/design_system/tokens.dart';
 import '../../../core/utils/formatters.dart';
 import '../../history/presentation/run_list_tile.dart';
 import '../../run_session/presentation/widgets/unfinished_run_banner.dart';
+import 'setup_card.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -71,6 +72,7 @@ class HomeScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.lg),
             const UnfinishedRunBanner(),
+            const SetupCard(),
             SectionCard(
               child: week.when(
                 loading: () => const SizedBox(
