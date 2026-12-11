@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -227,45 +228,47 @@ class _Body extends StatelessWidget {
           ),
         ],
         const SizedBox(height: AppSpacing.md),
-        // Technical detail stays available but out of the way.
-        Card(
-          clipBehavior: Clip.antiAlias,
-          child: ExpansionTile(
-            shape: const Border(),
-            collapsedShape: const Border(),
-            leading: Icon(Icons.sensors_rounded, color: muted),
-            title: Text('Sensor details', style: theme.textTheme.bodyLarge),
-            childrenPadding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              0,
-              AppSpacing.md,
-              AppSpacing.md,
-            ),
-            expandedCrossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              DefaultTextStyle.merge(
-                style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (!run.indoor)
-                      Text(
-                        'GPS: ${details.gpsPointCount} points, '
-                        '${details.gpsRejectedCount} filtered out',
-                      ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      q.sampleCount == 0
-                          ? 'Heart rate: no readings'
-                          : 'Heart rate: every ${_secs(q.medianInterval)} · '
-                                'longest gap ${_secs(q.longestGap)}',
-                    ),
-                  ],
-                ),
+        // Signal-quality detail is for developers only (debug builds).
+        if (kDebugMode) ...[
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: ExpansionTile(
+              shape: const Border(),
+              collapsedShape: const Border(),
+              leading: Icon(Icons.sensors_rounded, color: muted),
+              title: Text('Sensor details', style: theme.textTheme.bodyLarge),
+              childrenPadding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                0,
+                AppSpacing.md,
+                AppSpacing.md,
               ),
-            ],
+              expandedCrossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                DefaultTextStyle.merge(
+                  style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (!run.indoor)
+                        Text(
+                          'GPS: ${details.gpsPointCount} points, '
+                          '${details.gpsRejectedCount} filtered out',
+                        ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        q.sampleCount == 0
+                            ? 'Heart rate: no readings'
+                            : 'Heart rate: every ${_secs(q.medianInterval)} · '
+                                  'longest gap ${_secs(q.longestGap)}',
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
+        ],
         const SizedBox(height: AppSpacing.xl),
         if (justFinished) ...[
           FilledButton(onPressed: onDone, child: const Text('Done')),

@@ -15,6 +15,9 @@ Future<void> showZoneChangeSheet(
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
+    // Above the tab bar, so every option (incl. Coach off) is reachable.
+    useRootNavigator: true,
+    isScrollControlled: true,
     builder: (_) => ZoneChangeSheet(controller: controller),
   );
 }

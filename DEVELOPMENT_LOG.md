@@ -4,6 +4,8 @@
 - Share a run as an image (D30): `lib/features/run_session/presentation/share/`. Four themes, transparent "Clear". Previews render with the screenshot test (`12_share_*`). Not yet tried on the phone (share sheet, Instagram).
 - Change zone mid-run by holding the zone bar (D29). New clips `zone_changed_1..5` and `coach_off`.
 - Build 1.0.0+5 (tester APK versionCode 2005).
+- Tried on the S24: share sheet opens with the image; hold-to-change works with the Fitbit Air (tap does nothing). Fixed: the zone sheet opened under the tab bar and hid "Coach off"; it now uses the root navigator.
+- "Sensor details" on run summaries is now debug builds only (tester request). Build 1.0.0+6.
 
 ## 2026-12-10 — Tester APK and tutorial video
 - Tester builds: `flutter build apk --release --split-per-abi`, then share `app-arm64-v8a-release.apk` (49 MB, renamed `ZoneCoach-beta.apk`); the universal APK (91 MB) is the fallback for 32-bit phones. Split builds get versionCode 2000 + build number (arm64 = 2001), so keep building testers' APKs this way: a universal build (versionCode 1) would not install over them. Still signed with this PC's debug key until Play release signing is set up.
