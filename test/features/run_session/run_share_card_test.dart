@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zone_coach/core/database/app_database.dart';
 import 'package:zone_coach/core/design_system/machine_icon.dart';
@@ -71,6 +72,31 @@ void main() {
     expect(find.text('PACE'), findsNothing);
     expect(find.text('MAX HR'), findsOneWidget);
     expect(find.text('TIME IN ZONES'), findsNothing);
+  });
+
+  testWidgets('Clear renders a PNG with a transparent background', (
+    tester,
+  ) async {
+    final r = await run();
+    final key = GlobalKey();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: RepaintBoundary(
+            key: key,
+            child: RunShareCard(run: r, theme: ShareTheme.clear),
+          ),
+        ),
+      ),
+    );
+    final alpha = await tester.runAsync(() async {
+      final boundary =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final image = await boundary.toImage();
+      final bytes = await image.toByteData(); // raw RGBA
+      return bytes!.getUint8(4 * (5 * image.width + 5) + 3); // pixel (5,5)
+    });
+    expect(alpha, 0);
   });
 
   test('Clear is the only transparent theme', () {

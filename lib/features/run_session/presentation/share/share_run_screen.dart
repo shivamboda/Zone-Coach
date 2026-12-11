@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gal/gal.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -42,25 +43,58 @@ class ShareRunScreen extends ConsumerStatefulWidget {
 class _ShareRunScreenState extends ConsumerState<ShareRunScreen> {
   final _card = GlobalKey();
   ShareTheme _theme = ShareTheme.midnight;
-  bool _sharing = false;
 
-  Future<void> _share() async {
-    setState(() => _sharing = true);
+  /// Which action is busy ('share' / 'save'), or null.
+  String? _busy;
+
+  /// Renders the card at 1080×1920 to a PNG file (keeps transparency).
+  Future<File> _render() async {
+    final boundary =
+        _card.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final image = await boundary.toImage(pixelRatio: 3);
+    final png = await image.toByteData(format: ui.ImageByteFormat.png);
+    final dir = await getTemporaryDirectory();
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    final file = File(
+      '${dir.path}/zone-coach-${_theme.name.toLowerCase()}-$stamp.png',
+    );
+    await file.writeAsBytes(png!.buffer.asUint8List());
+    return file;
+  }
+
+  Future<void> _run(String what, Future<void> Function() action) async {
+    setState(() => _busy = what);
     try {
-      final boundary =
-          _card.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-      final image = await boundary.toImage(pixelRatio: 3);
-      final png = await image.toByteData(format: ui.ImageByteFormat.png);
-      final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/zone-coach-run.png');
-      await file.writeAsBytes(png!.buffer.asUint8List());
-      await SharePlus.instance.share(
-        ShareParams(files: [XFile(file.path, mimeType: 'image/png')]),
-      );
+      await action();
     } finally {
-      if (mounted) setState(() => _sharing = false);
+      if (mounted) setState(() => _busy = null);
     }
   }
+
+  Future<void> _share() => _run('share', () async {
+    final file = await _render();
+    await SharePlus.instance.share(
+      ShareParams(files: [XFile(file.path, mimeType: 'image/png')]),
+    );
+  });
+
+  Future<void> _save() => _run('save', () async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      if (!await Gal.hasPermission(toAlbum: true)) {
+        await Gal.requestPermission(toAlbum: true);
+      }
+      final file = await _render();
+      await Gal.putImage(file.path, album: 'Zone Coach');
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Saved to Photos, in Zone Coach')),
+      );
+    } on GalException catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Couldn’t save: ${e.type.message}')),
+      );
+    }
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -144,7 +178,7 @@ class _ShareRunScreenState extends ConsumerState<ShareRunScreen> {
                     Padding(
                       padding: const EdgeInsets.only(top: AppSpacing.xs),
                       child: Text(
-                        'Transparent: put it over your own photo',
+                        'Transparent: Save it, then add it as a sticker on your photo',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -152,20 +186,34 @@ class _ShareRunScreenState extends ConsumerState<ShareRunScreen> {
                     ),
                   Padding(
                     padding: const EdgeInsets.all(AppSpacing.md),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: _sharing ? null : _share,
-                        icon: _sharing
-                            ? const SizedBox.square(
-                                dimension: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.ios_share_rounded),
-                        label: const Text('Share'),
-                      ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _busy != null ? null : _save,
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(52),
+                            ),
+                            icon: _busy == 'save'
+                                ? const _Spinner()
+                                : const Icon(Icons.download_rounded),
+                            label: const Text('Save'),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: _busy != null ? null : _share,
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(52),
+                            ),
+                            icon: _busy == 'share'
+                                ? const _Spinner()
+                                : const Icon(Icons.ios_share_rounded),
+                            label: const Text('Share'),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -173,6 +221,16 @@ class _ShareRunScreenState extends ConsumerState<ShareRunScreen> {
             ),
     );
   }
+}
+
+class _Spinner extends StatelessWidget {
+  const _Spinner();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.square(
+    dimension: 18,
+    child: CircularProgressIndicator(strokeWidth: 2),
+  );
 }
 
 class _Checkerboard extends CustomPainter {
