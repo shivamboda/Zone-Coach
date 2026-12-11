@@ -31,6 +31,8 @@ import '../features/run_session/run_session_controller_test.dart'
 import '../features/run_session/spoken_and_queue_test.dart' show FakeVoice;
 import '../support/test_database.dart';
 
+import 'package:zone_coach/features/run_session/presentation/widgets/zone_change_sheet.dart';
+
 final _enabled = Platform.environment['SCREENSHOTS'] == '1';
 final _theme = Platform.environment['THEME'] ?? 'light';
 final _prefix = Platform.environment['FIRST_RUN'] == '1'
@@ -303,7 +305,55 @@ void main() {
         await shot(tester, '${name}_scrolled');
       }
     }
+    router.go('/runs/$runId/share');
+    await settle(tester);
+    for (final t in ['Midnight', 'Volt', 'Bone', 'Clear']) {
+      await tester.tap(find.text(t));
+      await shot(tester, '12_share_${t.toLowerCase()}');
+    }
   }, skip: !_enabled || firstRun);
+
+  testWidgets('zone change sheet', (tester) async {
+    phone(tester);
+    await tester.runAsync(_loadFonts);
+    final c = RunSessionController(
+      location: FakeLocation(),
+      recorder: RunRecorder(db),
+      settings: SettingsRepository(db),
+      voice: FakeVoice(),
+      heartRateFactory: (_) => null,
+      timerFactory: (_, _) => NoopTimer(),
+    );
+    c.state.value = const LiveRunState(
+      phase: RunPhase.running,
+      hasSensor: true,
+      targetZone: 2,
+      zones: HrZones(187),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.dark(),
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: Material(
+              color: AppTheme.dark().colorScheme.surfaceContainerLow,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(28),
+              ),
+              child: ZoneChangeSheet(controller: c),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/13_zone_sheet.png'),
+    );
+  }, skip: !_enabled);
 
   for (final inZone in [false, true]) {
     testWidgets('live run racing a ghost (in zone: $inZone)', (tester) async {

@@ -11,6 +11,12 @@ abstract final class CoachPhrases {
     [VoicePhrases.zoneTargetKey(targetZone)],
   );
 
+  /// Said when the runner changes the target zone mid-run.
+  static Utterance changed(int targetZone) => Utterance(
+    'New target, zone $targetZone.',
+    [VoicePhrases.zoneChangedKey(targetZone)],
+  );
+
   static Utterance forEvent(CoachEvent e) => switch (e) {
     AboveZone(repeat: false) => _fixed('zone_above'),
     AboveZone(repeat: true) => _fixed('zone_still_above'),

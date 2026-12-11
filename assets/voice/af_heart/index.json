@@ -1,4 +1,5 @@
 {
+"coach_off": "536147fe7f0c",
 "dist_0": "a360b94771ec",
 "dist_1": "ecfa22752a31",
 "dist_10": "5965681750a4",
@@ -4324,6 +4325,11 @@
 "zone_back_4": "e00f3b5cc8b3",
 "zone_back_5": "df87d4bd1bed",
 "zone_below": "8d41dab5367d",
+"zone_changed_1": "440d756bb9d2",
+"zone_changed_2": "a3602ae2c059",
+"zone_changed_3": "8377a0c49692",
+"zone_changed_4": "48eaadb22511",
+"zone_changed_5": "b45b5ea36c7f",
 "zone_coming_down": "0254cca5c561",
 "zone_still_above": "993b2a7108a5",
 "zone_still_below": "be13f6e8b877",

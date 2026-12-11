@@ -601,6 +601,38 @@ class RunSessionController {
     return true;
   }
 
+  /// Whether the target zone can be changed now: a sensor and zones are
+  /// known and no recovery test is running.
+  bool get canChangeZone =>
+      state.value.isActive &&
+      _hr != null &&
+      _zones != null &&
+      _recovery == null;
+
+  /// Changes the target zone mid-run (0 turns the coach off). Applies to
+  /// this run only; the default zone in Settings is left as it is.
+  void changeTargetZone(int zone) {
+    if (!canChangeZone || zone < 0 || zone > 5) return;
+    if (zone == (_coach?.targetZone ?? 0)) return;
+    _coach = zone == 0
+        ? null
+        : ZoneCoach(
+            zones: _zones!,
+            targetZone: zone,
+            // Keep the original start, so warm-up isn't restarted.
+            startedAt: _startedAt ?? _clock(),
+          );
+    _cue('zone      target changed to ${zone == 0 ? 'off' : 'zone $zone'}');
+    announcer.add(
+      Announcement.of(
+        zone == 0 ? Spoken.fixed('coach_off') : CoachPhrases.changed(zone),
+        key: 'zone',
+        priority: AnnouncementPriority.high,
+      ),
+    );
+    _publishFromTracker();
+  }
+
   void cancelRecovery({bool announce = true}) {
     if (_recovery == null) return;
     _recovery = null;
@@ -883,7 +915,7 @@ class RunSessionController {
       gpsAccuracyM: t.lastFix?.accuracyM,
       autoPaused: t.isAutoPaused,
       lastSplit: lastSplit ?? prev.lastSplit,
-      targetZone: prev.targetZone,
+      targetZone: _coach?.targetZone,
       currentZone: stale
           ? null
           : (_coach?.currentZone ??

@@ -30,6 +30,7 @@ abstract final class VoicePhrases {
     'run_started': 'Run started.',
     'workout_started': 'Workout started.',
     'no_sensor': 'No heart rate sensor selected.',
+    'coach_off': 'Zone coach is off.',
     'hr_lost': 'Heart rate signal lost.',
     'hr_back': 'Heart rate signal back.',
     'gps_lost': 'GPS signal lost. Distance paused.',
@@ -105,6 +106,7 @@ abstract final class VoicePhrases {
 
   static String zoneBackKey(int zone) => 'zone_back_$zone';
   static String zoneTargetKey(int zone) => 'zone_target_$zone';
+  static String zoneChangedKey(int zone) => 'zone_changed_$zone';
   static String zoneStreakKey(int minutes) => 'zone_streak_$minutes';
 
   /// Praise is given every 5 minutes, up to an hour.
@@ -157,6 +159,7 @@ abstract final class VoicePhrases {
     for (var z = 1; z <= 5; z++) {
       c[zoneBackKey(z)] = 'Back in zone ${words(z)}. Keep it steady.';
       c[zoneTargetKey(z)] = 'Zone coach is on. Target, zone ${words(z)}.';
+      c[zoneChangedKey(z)] = 'New target, zone ${words(z)}.';
     }
     for (final m in streakMinutes) {
       c[zoneStreakKey(m)] =

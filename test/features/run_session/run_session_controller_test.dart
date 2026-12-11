@@ -354,6 +354,56 @@ void main() {
     },
   );
 
+  group('Changing zone mid-run', () {
+    test('new target is used, said, and kept out of Settings', () async {
+      await settings.setAge(30); // zone 2 = 112-130, zone 4 = 149-168
+      await settings.setTargetZone(2);
+      c = build();
+      await c.start();
+      for (var i = 1; i <= 200; i++) {
+        await second(i, bpm: 160);
+      }
+      expect(c.canChangeZone, isTrue);
+      c.changeTargetZone(4);
+      voice.spoken.clear();
+      for (var i = 201; i <= 300; i++) {
+        await second(i, bpm: 160);
+      }
+      await pumpEventQueue();
+      expect(c.state.value.targetZone, 4);
+      expect(voice.clipsPlayed, anyElement(equals(['zone_changed_4'])));
+      // 160 bpm is inside zone 4: no "ease off" any more.
+      expect(voice.spoken.where((s) => s.contains('Above your zone')), isEmpty);
+      // Only this run: the default stays zone 2.
+      expect((await settings.getZoneSettings()).targetZone, 2);
+    });
+
+    test('coach can be turned off and back on', () async {
+      await settings.setAge(30);
+      await settings.setTargetZone(2);
+      c = build();
+      await c.start();
+      await second(1, bpm: 120);
+      c.changeTargetZone(0);
+      await second(2, bpm: 120);
+      await pumpEventQueue();
+      expect(c.state.value.targetZone, isNull);
+      expect(voice.clipsPlayed, anyElement(equals(['coach_off'])));
+      c.changeTargetZone(3);
+      await second(3, bpm: 120);
+      expect(c.state.value.targetZone, 3);
+    });
+
+    test('not possible without a sensor or without zones', () async {
+      await settings.setTargetZone(2);
+      c = build(); // no age: no zones
+      await c.start();
+      expect(c.canChangeZone, isFalse);
+      c.changeTargetZone(4);
+      expect(c.state.value.targetZone, isNull);
+    });
+  });
+
   test('Zone Coach stays silent when turned off', () async {
     await settings.setAge(30);
     await settings.setTargetZone(0);

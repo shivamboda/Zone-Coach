@@ -10,6 +10,7 @@ import '../features/recovery/presentation/recovery_screen.dart';
 import '../features/run_session/presentation/run_screen.dart';
 import '../features/run_session/presentation/run_summary_view.dart';
 import '../features/run_session/presentation/sensor_picker_screen.dart';
+import '../features/run_session/presentation/share/share_run_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
 import '../features/zone_coach/presentation/zones_screen.dart';
 
@@ -42,10 +43,15 @@ GoRouter buildRouter() => GoRouter(
     GoRoute(path: '/zones', builder: (_, _) => const ZonesScreen()),
     GoRoute(path: '/sensors', builder: (_, _) => const SensorPickerScreen()),
     GoRoute(
+      path: '/runs/:id/share',
+      builder: (_, state) => ShareRunScreen(runId: state.pathParameters['id']!),
+    ),
+    GoRoute(
       path: '/runs/:id',
       builder: (context, state) => Scaffold(
         appBar: AppBar(
           title: RunSummaryTitle(runId: state.pathParameters['id']!),
+          actions: [ShareRunButton(runId: state.pathParameters['id']!)],
         ),
         body: RunSummaryView(
           runId: state.pathParameters['id']!,

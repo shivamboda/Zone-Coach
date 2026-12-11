@@ -13,6 +13,7 @@ import 'widgets/hr_badge.dart';
 import '../../ghostlap/presentation/ghost_card.dart';
 import '../../recovery/presentation/recovery_live_panel.dart';
 import '../../zone_coach/presentation/zone_bar.dart';
+import 'widgets/zone_change_sheet.dart';
 
 /// The in-run screen: huge glanceable numbers, honest sensor status, and
 /// controls that are hard to trigger by accident.
@@ -82,14 +83,41 @@ class LiveRunView extends StatelessWidget {
                     ),
                   if (s.hasSensor &&
                       s.recovery == null &&
-                      (s.targetZone != null || s.currentZone != null)) ...[
+                      (s.targetZone != null ||
+                          s.currentZone != null ||
+                          s.zones != null)) ...[
                     const SizedBox(height: AppSpacing.xl),
-                    ZoneBar(
-                      currentZone: s.currentZone,
-                      targetZone: s.targetZone,
-                      status: s.zoneStatus,
-                      zones: s.zones,
-                      bpm: s.hrStale ? null : s.hrBpm,
+                    // Hold (not tap) to change the zone: safe in a pocket.
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onLongPress: controller.canChangeZone
+                          ? () => showZoneChangeSheet(context, controller)
+                          : null,
+                      child: Column(
+                        children: [
+                          ZoneBar(
+                            currentZone: s.currentZone,
+                            targetZone: s.targetZone,
+                            status: s.zoneStatus,
+                            zones: s.zones,
+                            bpm: s.hrStale ? null : s.hrBpm,
+                          ),
+                          if (s.zones != null) ...[
+                            const SizedBox(height: AppSpacing.sm),
+                            Text(
+                              s.targetZone == null
+                                  ? 'Coach off · hold to change'
+                                  : 'Hold to change zone',
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                   ],
                   if (s.hasSensor || !s.indoor) ...[

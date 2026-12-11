@@ -7,10 +7,20 @@ import '../domain/route_geometry.dart';
 /// Draws a route's outline from its GPS points — no map tiles, so no
 /// network and no third-party map service. Start = dot, finish = ring.
 class RouteShape extends StatelessWidget {
-  const RouteShape({required this.path, this.strokeWidth = 3, super.key});
+  const RouteShape({
+    required this.path,
+    this.strokeWidth = 3,
+    this.color,
+    this.markerColor,
+    super.key,
+  });
 
   final List<LatLon> path;
   final double strokeWidth;
+
+  /// Line and start/finish marker colours; default to the theme's.
+  final Color? color;
+  final Color? markerColor;
 
   @override
   Widget build(BuildContext context) {
@@ -18,8 +28,8 @@ class RouteShape extends StatelessWidget {
     return CustomPaint(
       painter: _RoutePainter(
         path,
-        theme.colorScheme.primary,
-        theme.colorScheme.onSurface,
+        color ?? theme.colorScheme.primary,
+        markerColor ?? theme.colorScheme.onSurface,
         strokeWidth,
       ),
       child: const SizedBox.expand(),
