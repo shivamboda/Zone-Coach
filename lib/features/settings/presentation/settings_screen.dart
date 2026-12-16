@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/providers.dart';
 import '../../../core/design_system/tokens.dart';
 import '../data/settings_repository.dart';
+import '../../run_session/application/run_session_controller.dart';
 
 /// Settings in the style of modern system settings: compact one-line rows,
 /// the current value on the right, quiet section labels.
@@ -172,6 +173,29 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   Future<void> _confirmDeleteAll(BuildContext context, WidgetRef ref) async {
+    final session = ref.read(runSessionProvider);
+    bool recording() =>
+        session.state.value.isActive ||
+        session.state.value.phase == RunPhase.starting;
+    if (recording()) {
+      // Deleting now would also delete the run being recorded.
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('You\'re recording'),
+          content: const Text(
+            'Finish what you\'re recording first, then delete your data.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -192,8 +216,10 @@ class SettingsScreen extends ConsumerWidget {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || recording()) return;
     await ref.read(databaseProvider).deleteEverything();
+    // A finished run still open on the Run tab no longer exists.
+    session.reset();
     if (context.mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('All data deleted')));

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'hr_zones.dart';
 
 /// Where the runner is relative to their target zone.
@@ -53,6 +55,8 @@ class CoachSettings {
     this.staleAfter = const Duration(seconds: 10),
     this.walkAfter = const Duration(minutes: 2),
     this.fallingBpm = 3,
+    this.risingBpm = 2,
+    this.restartGrace = const Duration(seconds: 60),
   });
 
   /// Exponential smoothing time constant for heart rate.
@@ -65,7 +69,9 @@ class CoachSettings {
   /// A new status must hold this long before the coach speaks.
   final Duration dwell;
 
-  /// While still out of zone, remind at most this often.
+  /// While still out of zone, wait this long before the first reminder.
+  /// Each further one waits twice as long, up to four times (1, 2, 4, 4 …
+  /// minutes): the runner heard it the first time.
   final Duration reminderEvery;
 
   /// Heart rate takes a few minutes to rise at the start of a run, so no
@@ -85,6 +91,14 @@ class CoachSettings {
   /// Smoothed HR must be this much lower than at the last cue (and still
   /// trending down) to count as "coming down".
   final int fallingBpm;
+
+  /// Below the zone but up by this many bpm over the last minute: heart
+  /// rate is on its way, so "pick it up" would be wrong.
+  final int risingBpm;
+
+  /// After standing still or a pause, heart rate is low for a reason. No
+  /// "pick it up" until this long after moving again.
+  final Duration restartGrace;
 }
 
 /// Zone Coach's brain: turns a stream of heart-rate readings into a few
@@ -106,7 +120,11 @@ class CoachSettings {
 /// 7. **Heart rate lags effort** by 30 s to 2 min. While above the zone, a
 ///    reminder becomes "coming down, hold this pace" when HR has dropped
 ///    since the last cue, and "try walking" after [CoachSettings.walkAfter]
-///    above without coming down.
+///    above without coming down. Likewise, below the zone but climbing means
+///    silence, however long the warm-up takes.
+/// 8. **Back off.** Reminders get further apart (see
+///    [CoachSettings.reminderEvery]).
+/// 9. **Not moving = silence** (see [hold]).
 class ZoneCoach {
   ZoneCoach({
     required this.zones,
@@ -134,8 +152,16 @@ class ZoneCoach {
   double? _hrAtLastCue;
   bool _suggestedWalk = false;
 
+  /// Reminders given since leaving the zone.
+  int _reminders = 0;
+  bool _saidFalling = false;
+  DateTime? _graceUntil;
+
   /// Smoothed HR over the last 20 s, for the trend.
   final _recent = <(DateTime, double)>[];
+
+  /// Smoothed HR over the last minute, for a slow climb.
+  final _minute = <(DateTime, double)>[];
 
   double? get smoothedBpm => _smoothed;
   ZoneStatus get status => _status;
@@ -146,8 +172,28 @@ class ZoneCoach {
   int get _top => zones.upper(targetZone);
   int get _bottom => zones.lower(targetZone);
 
+  /// The runner isn't running (standing at a light, paused, recovery test):
+  /// nothing up to [at] counts. Timers move along with it, so nothing is
+  /// said the moment they set off again.
+  void hold(DateTime at) {
+    final since = _heldTo ?? _lastSampleAt;
+    if (since != null && at.isAfter(since)) {
+      final gap = at.difference(since);
+      _inZoneSince = _inZoneSince?.add(gap);
+      _aboveSince = _aboveSince?.add(gap);
+    }
+    _heldTo = at;
+    _candidateSince = at;
+    _lastCueAt = at;
+    _graceUntil = at.add(settings.restartGrace);
+  }
+
+  DateTime? _heldTo;
+
   /// Feed one reading. Returns the cues to speak now (usually none).
-  List<CoachEvent> addSample(int bpm, DateTime at) {
+  /// [moving] false keeps the current zone up to date but stays silent
+  /// (see [hold]).
+  List<CoachEvent> addSample(int bpm, DateTime at, {bool moving = true}) {
     final last = _lastSampleAt;
     if (last != null && !at.isAfter(last)) return const [];
     // Exponential moving average weighted by time since the last reading.
@@ -165,6 +211,15 @@ class ZoneCoach {
     _recent.removeWhere(
       (r) => at.difference(r.$1) > const Duration(seconds: 20),
     );
+    _minute.add((at, _smoothed!));
+    _minute.removeWhere(
+      (r) => at.difference(r.$1) > const Duration(seconds: 60),
+    );
+    if (!moving) {
+      hold(at);
+      return const [];
+    }
+    _heldTo = null;
     final events = _evaluate(at);
     if (events.isNotEmpty) _hrAtLastCue = _smoothed;
     return events;
@@ -183,6 +238,24 @@ class ZoneCoach {
     final atCue = _hrAtLastCue;
     if (atCue == null || _recent.length < 2) return false;
     return hr <= atCue - settings.fallingBpm && hr <= _recent.first.$2 + 0.5;
+  }
+
+  /// Heart rate is climbing: warming up, or speeding up. Uses the trend
+  /// line through the last minute, so a noisy wrist reading can't hide it.
+  bool get _isRising {
+    final n = _minute.length;
+    if (n < 2) return false;
+    final t0 = _minute.first.$1;
+    double x(DateTime t) => t.difference(t0).inMilliseconds / 60000;
+    if (x(_minute.last.$1) < 1 / 3) return false; // under 20 s: can't tell
+    final mx = _minute.fold(0.0, (a, r) => a + x(r.$1)) / n;
+    final my = _minute.fold(0.0, (a, r) => a + r.$2) / n;
+    var num = 0.0, den = 0.0;
+    for (final r in _minute) {
+      num += (x(r.$1) - mx) * (r.$2 - my);
+      den += (x(r.$1) - mx) * (x(r.$1) - mx);
+    }
+    return den > 0 && num / den >= settings.risingBpm;
   }
 
   ZoneStatus _rawStatus(double hr) {
@@ -211,10 +284,16 @@ class ZoneCoach {
 
     final events = <CoachEvent>[];
     final inWarmUp = now.difference(startedAt) < settings.warmUp;
+    final grace = _graceUntil;
+    // Heart rate is low for a good reason, or already on its way up.
+    final letItRise =
+        inWarmUp || (grace != null && now.isBefore(grace)) || _isRising;
 
     if (settled && _candidate != _status) {
       final previous = _status;
       _status = _candidate;
+      _reminders = 0;
+      _saidFalling = false;
       switch (_status) {
         case ZoneStatus.inZone:
           _inZoneSince = now;
@@ -234,7 +313,7 @@ class ZoneCoach {
           _lastCueAt = now;
         case ZoneStatus.below:
           _inZoneSince = null;
-          if (!inWarmUp) {
+          if (!letItRise) {
             events.add(const BelowZone(repeat: false));
             _announcedOutOfZone = true;
             _lastCueAt = now;
@@ -245,39 +324,51 @@ class ZoneCoach {
       return events;
     }
 
-    // Same status as before: reminders and praise.
+    // Same status as before: reminders and praise. While a change is still
+    // settling, say nothing that may be out of date in a few seconds.
+    if (_candidate != _status) return events;
     final sinceCue = _lastCueAt == null ? null : now.difference(_lastCueAt!);
-    final canRemind = sinceCue == null || sinceCue >= settings.reminderEvery;
+    bool waited(int times) =>
+        sinceCue == null || sinceCue >= settings.reminderEvery * times;
+    final due = waited(1 << math.min(_reminders, 2));
     switch (_status) {
-      case ZoneStatus.above when canRemind:
+      case ZoneStatus.above:
         final above = _aboveSince == null ? null : now.difference(_aboveSince!);
-        if (_isFalling(hr)) {
+        final falling = _isFalling(hr);
+        // News (it's working; take a walk) comes once without the longer
+        // wait. Repeats of it back off like any other reminder.
+        if (falling && (due || (!_saidFalling && waited(1)))) {
+          _saidFalling = true;
           events.add(const HrFalling());
-        } else if (!_suggestedWalk &&
+        } else if (!falling &&
+            !_suggestedWalk &&
             above != null &&
-            above >= settings.walkAfter) {
+            above >= settings.walkAfter &&
+            waited(1)) {
           _suggestedWalk = true;
           events.add(const TryWalking());
-        } else {
+        } else if (!falling && due) {
           events.add(AboveZone(repeat: _announcedOutOfZone));
         }
-        _announcedOutOfZone = true;
-        _lastCueAt = now;
-      case ZoneStatus.below when canRemind && !inWarmUp:
+      case ZoneStatus.below when due && !letItRise:
         events.add(BelowZone(repeat: _announcedOutOfZone));
-        _announcedOutOfZone = true;
-        _lastCueAt = now;
       case ZoneStatus.inZone when _inZoneSince != null:
         final minutes = now.difference(_inZoneSince!).inMinutes;
         final every = settings.streakEvery.inMinutes;
-        final due = minutes ~/ every;
-        if (due > _streaksAnnounced && minutes > 0) {
-          _streaksAnnounced = due;
-          events.add(InZoneStreak(due * every));
+        final streaks = minutes ~/ every;
+        if (streaks > _streaksAnnounced && minutes > 0) {
+          _streaksAnnounced = streaks;
+          events.add(InZoneStreak(streaks * every));
           _lastCueAt = now;
         }
       default:
         break;
+    }
+    if (events.isNotEmpty && _status != ZoneStatus.inZone) {
+      // The first "below" may come late (after a warm-up): not a reminder.
+      if (_announcedOutOfZone) _reminders++;
+      _announcedOutOfZone = true;
+      _lastCueAt = now;
     }
     return events;
   }

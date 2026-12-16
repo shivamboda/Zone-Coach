@@ -210,14 +210,22 @@ class RouteRepository {
         ),
       );
 
-  /// Live auto-detection: which known route does this run's start follow?
-  /// Returns the route id, or null.
-  Future<String?> detectRoute(List<LatLon> currentPath) async {
-    if (currentPath.length < 2) return null;
-    final routes = await (_db.select(
-      _db.routes,
-    )..where((r) => r.deletedAt.isNull())).get();
+  /// Live auto-detection: the known routes this run could be on so far,
+  /// most recently run first. Routes that share a start all fit until they
+  /// part ways, so the caller looks again further on.
+  Future<List<String>> matchingRoutes(
+    List<LatLon> currentPath, {
+    Set<String> except = const {},
+  }) async {
+    if (currentPath.length < 2) return const [];
+    final routes =
+        await (_db.select(_db.routes)
+              ..where((r) => r.deletedAt.isNull())
+              ..orderBy([(r) => OrderingTerm.desc(r.updatedAt)]))
+            .get();
+    final fits = <String>[];
     for (final route in routes) {
+      if (except.contains(route.id)) continue;
       final gap = haversineM(
         currentPath.first.$1,
         currentPath.first.$2,
@@ -233,10 +241,10 @@ class RouteRepository {
               .getSingleOrNull();
       if (attempt == null) continue;
       if (followsRouteStart(currentPath, await runPath(attempt.id))) {
-        return route.id;
+        fits.add(route.id);
       }
     }
-    return null;
+    return fits;
   }
 
   /// Shape of a route (from its most recent run), for drawing.

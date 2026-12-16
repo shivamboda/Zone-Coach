@@ -31,6 +31,11 @@ abstract final class VoicePhrases {
     'workout_started': 'Workout started.',
     'no_sensor': 'No heart rate sensor selected.',
     'coach_off': 'Zone coach is off.',
+    'hr_none':
+        'No heart rate yet. Check your sensor is on, and sharing heart '
+        'rate.',
+    'hr_bluetooth_off': 'Bluetooth is off. Turn it on to get your heart rate.',
+    'hr_found': 'Heart rate connected.',
     'hr_lost': 'Heart rate signal lost.',
     'hr_back': 'Heart rate signal back.',
     'gps_lost': 'GPS signal lost. Distance paused.',
@@ -79,6 +84,7 @@ abstract final class VoicePhrases {
     'ghost_hr_same': 'Same heart rate as last time.',
     'ghost_racing_best': 'Racing your best time on this route.',
     'ghost_racing_earlier': 'Racing your ghost from an earlier run.',
+    'ghost_stopped': 'You\'re on a different route. Ghost race stopped.',
     'ghost_pb': 'New personal best on this route!',
     'ghost_far_ahead': 'You\'re well ahead of your ghost.',
     'ghost_far_behind': 'You\'re well behind your ghost today.',

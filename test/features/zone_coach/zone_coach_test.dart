@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zone_coach/features/zone_coach/domain/hr_zones.dart';
 import 'package:zone_coach/features/zone_coach/domain/zone_coach.dart';
@@ -159,6 +161,58 @@ void main() {
     test('"slow down" is allowed during warm-up', () {
       feed(0, 60, 160);
       expect(said.whereType<AboveZone>(), isNotEmpty);
+    });
+
+    test('reminders get further apart: 14 minutes above is a few cues', () {
+      feed(0, 59, 125);
+      feed(60, 900, 140); // a long drift just above the zone
+      // First cue, reminder, walk, then every 4 minutes at most.
+      expect(said.length, inInclusiveRange(4, 7), reason: '$said');
+    });
+
+    test('12 minutes below the zone is a few cues, not 12', () {
+      feed(0, 900, 100);
+      expect(said.length, inInclusiveRange(3, 5), reason: '$said');
+      expect((said.first as BelowZone).repeat, isFalse);
+      expect((said[1] as BelowZone).repeat, isTrue);
+    });
+
+    test('a slow warm-up that is still climbing is left alone', () {
+      // 85 to 115 over 8 minutes with ±3 bpm of sensor noise.
+      final noise = math.Random(7);
+      for (var i = 0; i <= 480; i++) {
+        final hr = 85 + i / 16 + noise.nextInt(7) - 3;
+        said.addAll(coach.addSample(hr.round(), t0.add(s(i))));
+      }
+      expect(said.whereType<BelowZone>(), isEmpty);
+      // But settling too low is mentioned.
+      feed(481, 560, 100);
+      expect(said.whereType<BelowZone>().first.repeat, isFalse);
+    });
+
+    test('standing still: silent, and no nagging on setting off again', () {
+      feed(0, 299, 120);
+      said.clear();
+      for (var i = 300; i < 360; i++) {
+        said.addAll(coach.addSample(98, t0.add(s(i)), moving: false));
+      }
+      expect(said, isEmpty);
+      expect(coach.currentZone, 1, reason: 'the zone shown stays current');
+      feed(360, 415, 98); // moving again, heart rate takes a while
+      expect(said, isEmpty);
+      feed(416, 440, 98); // still low a minute later
+      expect(said.whereType<BelowZone>(), hasLength(1));
+    });
+
+    test('after a pause nothing is said straight away', () {
+      feed(0, 59, 125);
+      feed(60, 115, 155); // above: cue at about 1:17
+      said.clear();
+      coach.hold(t0.add(s(400)));
+      feed(401, 455, 155);
+      expect(said, isEmpty);
+      feed(456, 465, 155);
+      expect(said, hasLength(1));
     });
 
     test('stale readings: after a dropout, smoothing restarts fresh', () {

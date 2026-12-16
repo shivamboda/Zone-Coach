@@ -8,6 +8,9 @@ abstract final class GhostPhrases {
 
   static Utterance pb() => _f('ghost_pb');
 
+  /// The runner left the ghost's course.
+  static Utterance stopped() => _f('ghost_stopped');
+
   /// "Racing your ghost from Tuesday." / "…your best time on this route."
   static Utterance racing({
     required DateTime ghostDate,

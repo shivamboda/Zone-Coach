@@ -24,7 +24,12 @@ class FakeLocation implements LocationSource {
   bool? background;
 
   @override
-  Future<LocationReadiness> check({bool request = false}) async => readiness;
+  Future<LocationReadiness> check({bool request = false}) async {
+    onCheck?.call();
+    return readiness;
+  }
+
+  void Function()? onCheck;
   @override
   Stream<LocationFix> track({required bool background}) {
     this.background = background;
@@ -59,7 +64,7 @@ class FakeHr implements HeartRateProvider {
   @override
   Stream<SensorState> get states => _states.stream;
   @override
-  SensorState get state => const SensorState(SensorStatus.connected);
+  SensorState state = const SensorState(SensorStatus.connected);
   @override
   Future<void> start() async => started = true;
   @override
@@ -116,6 +121,109 @@ void main() {
 
   tearDown(() async {
     await db.close();
+  });
+
+  test('notifications are asked for only after location is sorted', () async {
+    // Both at once makes Android cancel one; Start then hung forever.
+    final order = <String>[];
+    location.onCheck = () => order.add('location');
+    c = build();
+    await c.start(askNotifications: () async => order.add('notifications'));
+    expect(order, ['location', 'notifications']);
+    expect(c.state.value.phase, RunPhase.running);
+  });
+
+  test('no notification question when location is refused', () async {
+    location.readiness = LocationReadiness.denied;
+    var asked = false;
+    c = build();
+    await c.start(askNotifications: () async => asked = true);
+    expect(asked, isFalse);
+    expect(c.state.value.phase, RunPhase.idle);
+  });
+
+  test('a failing notification request does not stop the run', () async {
+    c = build();
+    final p = await c.start(askNotifications: () => throw StateError('x'));
+    expect(p, StartProblem.none);
+    expect(c.state.value.phase, RunPhase.running);
+  });
+
+  group('Sensor never connects', () {
+    test('is said once, then "connected" when it does', () async {
+      c = build();
+      await c.start();
+      for (var i = 1; i <= 44; i++) {
+        await second(i, bpm: null);
+      }
+      expect(voice.clipsPlayed.expand((k) => k), isNot(contains('hr_none')));
+      for (var i = 45; i <= 120; i++) {
+        await second(i, bpm: null);
+      }
+      await pumpEventQueue();
+      expect(
+        voice.clipsPlayed.expand((k) => k).where((k) => k == 'hr_none'),
+        hasLength(1),
+      );
+      for (var i = 121; i <= 125; i++) {
+        await second(i);
+      }
+      await pumpEventQueue();
+      final clips = voice.clipsPlayed.expand((k) => k);
+      expect(clips, contains('hr_found'));
+      expect(clips, isNot(contains('hr_back')));
+    });
+
+    test('Bluetooth off is said early', () async {
+      hr.state = const SensorState(
+        SensorStatus.failed,
+        problem: SensorProblem.bluetoothOff,
+      );
+      c = build();
+      await c.start();
+      for (var i = 1; i <= 8; i++) {
+        await second(i, bpm: null);
+      }
+      await pumpEventQueue();
+      expect(voice.clipsPlayed.expand((k) => k), contains('hr_bluetooth_off'));
+    });
+  });
+
+  test('indoors is never mistaken for standing still: coach speaks', () async {
+    await settings.setAge(30);
+    await settings.setTargetZone(2);
+    await settings.setIndoor(true);
+    c = build();
+    await c.start();
+    for (var i = 1; i <= 120; i++) {
+      now = t0.add(Duration(seconds: i));
+      hr.emit(165, now);
+      await pumpEventQueue();
+      c.tick();
+    }
+    await pumpEventQueue();
+    expect(voice.clipsPlayed.expand((k) => k), contains('zone_above'));
+  });
+
+  test('standing at a light outdoors: no zone cues', () async {
+    await settings.setAge(30);
+    await settings.setTargetZone(3); // 131-149
+    c = build();
+    await c.start();
+    for (var i = 1; i <= 240; i++) {
+      await second(i, bpm: 140);
+    }
+    voice.spoken.clear();
+    for (var i = 241; i <= 330; i++) {
+      now = t0.add(Duration(seconds: i));
+      location.fixes.add(fixAt(now, northMetres: 720));
+      hr.emit(i < 250 ? 138 : 105, now);
+      await pumpEventQueue();
+      c.tick();
+    }
+    await pumpEventQueue();
+    expect(c.state.value.gps, GpsQuality.good);
+    expect(voice.spoken, isEmpty);
   });
 
   test('refuses to start without location permission', () async {
@@ -539,6 +647,83 @@ void main() {
       expect(voice.spoken, contains(startsWith('Racing your ghost from')));
       expect(voice.spoken, contains(contains('behind your ghost')));
       expect((await settings.getGhostSettings()).nextRunId, isNull);
+    });
+
+    group('routes that start the same way', () {
+      // Both head north for 600 m. The short one turns east, the long one
+      // west.
+      const short = [(0.0, 0.0), (600.0, 0.0), (600.0, 600.0)];
+      const long = [(0.0, 0.0), (600.0, 0.0), (600.0, -1500.0)];
+
+      Future<void> run(DateTime start, List<(double, double)> course) async {
+        now = start;
+        await c.start();
+        var i = 0;
+        for (var leg = 1; leg < course.length; leg++) {
+          final (n0, e0) = course[leg - 1];
+          final (n1, e1) = course[leg];
+          final len = (n1 - n0).abs() + (e1 - e0).abs();
+          for (var d = 3.0; d <= len; d += 3) {
+            now = start.add(Duration(seconds: ++i));
+            location.fixes.add(
+              fixAt(
+                now,
+                northMetres: n0 + (n1 - n0) * d / len,
+                eastMetres: e0 + (e1 - e0) * d / len,
+              ),
+            );
+            await pumpEventQueue();
+            c.tick();
+          }
+        }
+        await pumpEventQueue(times: 100);
+      }
+
+      Future<void> finish() async {
+        await c.stop();
+        await pumpEventQueue(times: 200);
+        c.reset();
+      }
+
+      Iterable<String> clips() => voice.clipsPlayed.expand((k) => k);
+
+      test('waits until they part, then races the right one', () async {
+        c = build();
+        for (final (day, course) in [
+          (1, long),
+          (2, long),
+          (3, short),
+          (4, short), // most recent, so a guess would pick this
+        ]) {
+          await run(DateTime(2026, 11, day, 18), course);
+          await finish();
+        }
+        expect(await db.select(db.routes).get(), hasLength(2));
+        voice.clipsPlayed.clear();
+        await run(DateTime(2026, 11, 9, 18), long);
+        expect(clips().where((k) => k == 'ghost_racing_best'), hasLength(1));
+        expect(clips(), isNot(contains('ghost_stopped')));
+        final label = c.state.value.ghost?.label;
+        expect(label, anyOf(contains('1 Nov'), contains('2 Nov')));
+        await finish();
+      });
+
+      test('only the other route is known: the race is called off', () async {
+        c = build();
+        // A 1.8 km version, so its finish isn't reached before leaving it.
+        const east = [(0.0, 0.0), (600.0, 0.0), (600.0, 1200.0)];
+        await run(DateTime(2026, 11, 3, 18), east);
+        await finish();
+        await run(DateTime(2026, 11, 4, 18), east);
+        await finish();
+        voice.clipsPlayed.clear();
+        await run(DateTime(2026, 11, 9, 18), long);
+        expect(clips(), contains('ghost_racing_best'));
+        expect(clips().where((k) => k == 'ghost_stopped'), hasLength(1));
+        expect(c.state.value.ghost, isNull);
+        expect(clips(), isNot(contains('ghost_pb')));
+        await finish();
+      });
     });
 
     test('GhostLap off: no ghost announcements', () async {

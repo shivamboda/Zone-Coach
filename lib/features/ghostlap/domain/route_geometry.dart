@@ -153,8 +153,25 @@ bool sameRoute(
       overlapFraction(b, a, corridorM: rules.corridorM) >= rules.minOverlap;
 }
 
+/// The first [metres] of [path].
+List<LatLon> headOf(List<LatLon> path, double metres) {
+  var d = 0.0;
+  for (var i = 1; i < path.length; i++) {
+    d += haversineM(path[i - 1].$1, path[i - 1].$2, path[i].$1, path[i].$2);
+    if (d >= metres) return path.sublist(0, i + 1);
+  }
+  return path;
+}
+
+/// The last [metres] of [path].
+List<LatLon> tailOf(List<LatLon> path, double metres) =>
+    headOf(path.reversed.toList(), metres).reversed.toList();
+
 /// While running: does the start of the current run follow [route]'s start?
 /// Used to auto-pick a ghost after the first few hundred metres.
+///
+/// Compared with the same stretch of [route] only, not all of it: running a
+/// loop the other way round lies on the route too, but on its far end.
 bool followsRouteStart(
   List<LatLon> current,
   List<LatLon> route, {
@@ -168,6 +185,7 @@ bool followsRouteStart(
     route.first.$2,
   );
   if (startGap > rules.maxStartGapM) return false;
-  return overlapFraction(current, route, corridorM: rules.corridorM) >=
+  final head = headOf(route, pathLength(current) * 1.15 + rules.maxStartGapM);
+  return overlapFraction(current, head, corridorM: rules.corridorM) >=
       rules.minOverlap;
 }

@@ -1,5 +1,13 @@
 # Development Log
 
+## 2026-12-16 — Audit fixes
+- **First Start hung on a fresh install** (Android 13+): the notification and location questions were asked at once, Android cancelled one, and the location plugin never answered. Now asked one after the other, location first.
+- **Delete all data** is refused while recording, and closes a finished run left open. "Run not found" has a Done button.
+- **Sensor never connects:** said aloud after 45 s ("No heart rate yet…"), or after 5 s if Bluetooth is off. "Heart rate connected." when it arrives.
+- **Sensor messages:** one per cause (Bluetooth off, not allowed, not sharing, can't reach it, connection lost). "Connection lost" only after a connection. Retries at most 8 s apart until the first connection. A device that isn't sharing is now retried.
+- **Zone Coach** backs off (D31), **GhostLap** picks the right route (D32), **no cloud backup** (D33).
+- New clips: `hr_none`, `hr_bluetooth_off`, `hr_found`, `ghost_stopped`. Build 1.0.0+8.
+
 ## 2026-12-11 — Tester feedback: sharing and mid-run zone change
 - Share a run as an image (D30): `lib/features/run_session/presentation/share/`. Four themes, transparent "Clear". Previews render with the screenshot test (`12_share_*`). Not yet tried on the phone (share sheet, Instagram).
 - Change zone mid-run by holding the zone bar (D29). New clips `zone_changed_1..5` and `coach_off`.

@@ -13,6 +13,7 @@ On your device only:
 - No account or registration.
 - No analytics, tracking or advertising SDKs.
 - No sending, selling or sharing of your data. The app makes no network requests.
+- No cloud backup: the app's data is left out of Android's Google account backup. If you move straight from one phone to another with Android's transfer tool, your runs can come along. To keep your own copy, use *Export data*.
 
 ## Permissions (as features arrive)
 | Permission | Why | When asked |
@@ -24,7 +25,7 @@ On your device only:
 The app never asks for "Allow all the time" location.
 
 ## Your control
-- **Delete:** Settings → *Delete all data* permanently erases everything.
+- **Delete:** Settings → *Delete all data* permanently erases your runs, routes, recovery tests and settings from the app. Images you saved to Photos and files you exported are yours to delete.
 - **Export:** Settings → *Export data* shares one zip with all runs and recovery tests as CSV, plus a GPX file (route + heart rate) for each run. You choose where it goes via your phone's share menu.
 
 ## Future optional sync

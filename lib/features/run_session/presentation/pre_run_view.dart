@@ -152,16 +152,17 @@ class PreRunView extends ConsumerWidget {
   }
 
   Future<void> _start(BuildContext context, WidgetRef ref) async {
-    // Android 13+: ask once so the "recording your run" notification shows.
-    if (!kIsWeb && Platform.isAndroid) {
-      try {
-        await const MethodChannel('zone_coach/system')
-            .invokeMethod<void>('requestNotificationPermission');
-      } catch (_) {
-        // Not fatal: recording works without the visible notification.
-      }
-    }
-    final problem = await ref.read(runSessionProvider).start();
+    final problem = await ref
+        .read(runSessionProvider)
+        .start(
+          // Android 13+: ask once so the "recording your run" notification
+          // shows.
+          askNotifications: !kIsWeb && Platform.isAndroid
+              ? () =>
+                    const MethodChannel('zone_coach/system')
+                        .invokeMethod<void>('requestNotificationPermission')
+              : null,
+        );
     if (!context.mounted || problem == StartProblem.none) return;
     final indoor = ref.read(indoorProvider).value ?? false;
     // Indoors, location only keeps recording alive with the screen locked.

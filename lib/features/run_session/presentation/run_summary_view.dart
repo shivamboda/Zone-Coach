@@ -41,10 +41,15 @@ class RunSummaryView extends ConsumerWidget {
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => ErrorState(message: '$e'),
       data: (d) => d == null
-          ? const EmptyState(
+          ? EmptyState(
               icon: Icons.search_off_rounded,
               title: 'Run not found',
               message: 'It may have been deleted.',
+              // Always a way out: this can fill the Run tab.
+              action: FilledButton(
+                onPressed: onDone,
+                child: const Text('Done'),
+              ),
             )
           : _Body(
               details: d,

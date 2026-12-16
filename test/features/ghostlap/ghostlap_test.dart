@@ -73,6 +73,20 @@ void main() {
       expect(sameRoute(half, full), isFalse);
       // …but it does follow the route's start (for live auto-detection).
       expect(followsRouteStart(half.sublist(0, 60), full), isTrue);
+      // A loop the other way round starts on the route's far end.
+      const square = [
+        (0.0, 0.0),
+        (0.0, 0.01),
+        (0.01, 0.01),
+        (0.01, 0.0),
+        (0.0, 0.0),
+      ];
+      final pts = resample(square, stepM: 10);
+      expect(followsRouteStart(pts.sublist(0, 35), pts), isTrue);
+      expect(
+        followsRouteStart(pts.reversed.toList().sublist(0, 35), pts),
+        isFalse,
+      );
     });
 
     test('resampling spaces points evenly', () {

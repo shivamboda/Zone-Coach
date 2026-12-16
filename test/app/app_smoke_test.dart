@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -80,6 +82,65 @@ void main() {
       await pumpApp(tester, welcomed: false);
       expect(find.text('Get started'), findsNothing);
       expect(find.text('THIS WEEK'), findsOneWidget);
+    });
+  });
+
+  group('Delete all data', () {
+    // Database transactions need real (not simulated) time to finish.
+    Future<void> realTime(WidgetTester tester) async {
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    Future<void> openDelete(WidgetTester tester) async {
+      await tester.tap(find.text('Home'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Delete all data'),
+        300,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete all data'));
+      await tester.pumpAndSettle();
+    }
+
+    RunSessionController session(WidgetTester tester) =>
+        ProviderScope.containerOf(tester.element(find.byType(ZoneCoachApp)))
+            .read(runSessionProvider);
+
+    testWidgets('is refused while recording, and nothing is lost', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await session(tester).start();
+      await tester.pump();
+      await openDelete(tester);
+      expect(find.text('You\'re recording'), findsOneWidget);
+      expect(find.text('Delete all data?'), findsNothing);
+      expect(await db.select(db.runs).get(), hasLength(1));
+    });
+
+    testWidgets('closes a finished run left open on the Run tab', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      final c = session(tester);
+      await c.start();
+      unawaited(c.stop());
+      await realTime(tester);
+      expect(c.state.value.phase, RunPhase.finished);
+      await openDelete(tester);
+      await tester.tap(find.text('Delete'));
+      await realTime(tester);
+      expect(c.state.value.phase, RunPhase.idle);
+      expect(await db.select(db.runs).get(), isEmpty);
     });
   });
 

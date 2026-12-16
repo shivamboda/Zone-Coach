@@ -209,7 +209,18 @@ class RunSessionController {
   GhostSettings _ghostSettings = const GhostSettings();
   GhostRacer? _racer;
   String? _ghostLabel;
-  bool _ghostDetectTried = false;
+
+  /// Distance at which to look for a known route next (null = stop looking).
+  double? _ghostDetectAtM;
+  bool _ghostDetecting = false;
+
+  /// The course of the ghost being raced and the route it belongs to.
+  List<LatLon> _ghostPath = const [];
+  String? _ghostRouteId;
+
+  /// Routes the runner turned out not to be on.
+  final _ghostRejected = <String>{};
+  double _ghostCheckedAtM = 0;
   final _path = <LatLon>[];
   int _intervalHrSum = 0;
   int _intervalHrCount = 0;
@@ -243,7 +254,13 @@ class RunSessionController {
 
   // ---------------------------------------------------------------- start
 
-  Future<StartProblem> start() async {
+  /// [askNotifications] is run once location is sorted out. Android shows
+  /// one permission dialog at a time and cancels a second request made while
+  /// the first is open, so the two must never overlap (on a fresh install
+  /// that left Start waiting forever).
+  Future<StartProblem> start({
+    Future<void> Function()? askNotifications,
+  }) async {
     if (state.value.phase != RunPhase.idle) return StartProblem.none;
     _publish(phase: RunPhase.starting);
 
@@ -255,6 +272,15 @@ class RunSessionController {
         LocationReadiness.deniedForever => StartProblem.locationBlocked,
         _ => StartProblem.locationDenied,
       };
+    }
+
+    if (askNotifications != null) {
+      try {
+        await askNotifications();
+      } catch (e) {
+        // Not fatal: recording works without the visible notification.
+        _log.warning('Notification permission: $e');
+      }
     }
 
     announcer.enabled = await _settings.getVoiceEnabled();
@@ -285,6 +311,9 @@ class RunSessionController {
     _hrSeq = 0;
     _hrWasLive = false;
     _gpsWasGood = false;
+    _announcedHrNone = false;
+    _announcedHrLost = false;
+    _announcedGpsLost = false;
     _hrSource = null;
 
     final sensor = await _settings.getSensor();
@@ -355,7 +384,12 @@ class RunSessionController {
     _ghostSettings = await _settings.getGhostSettings();
     _racer = null;
     _ghostLabel = null;
-    _ghostDetectTried = false;
+    _ghostDetectAtM = ghostFirstLookM;
+    _ghostDetecting = false;
+    _ghostPath = const [];
+    _ghostRouteId = null;
+    _ghostRejected.clear();
+    _ghostCheckedAtM = 0;
     _path.clear();
     _intervalHrSum = 0;
     _intervalHrCount = 0;
@@ -364,7 +398,7 @@ class RunSessionController {
     if (picked != null && !_indoor) {
       await _settings.setGhostNextRun(null);
       if (_ghostSettings.enabled) {
-        _ghostDetectTried = true;
+        _ghostDetectAtM = null;
         unawaited(_loadGhostRun(picked, isBest: false));
       }
     }
@@ -418,11 +452,14 @@ class RunSessionController {
     if (!g.enabled || _routes == null) return;
     final racer = _racer;
     if (racer == null) {
-      // After 300 m, check whether this run follows a known route.
-      if (!_ghostDetectTried && t.distanceM >= 300) {
-        _ghostDetectTried = true;
-        unawaited(_autoDetectGhost());
+      final lookAt = _ghostDetectAtM;
+      if (lookAt != null && !_ghostDetecting && t.distanceM >= lookAt) {
+        unawaited(_autoDetectGhost(t.distanceM));
       }
+      return;
+    }
+    if (_leftGhostRoute(t, racer)) {
+      _stopGhost(t);
       return;
     }
     final elapsed = at.difference(t.startedAt);
@@ -456,21 +493,78 @@ class RunSessionController {
     }
   }
 
-  Future<void> _autoDetectGhost() async {
+  /// The first look for a known route, and how often to look again while
+  /// several still fit (routes from your front door often start the same).
+  static const ghostFirstLookM = 300.0;
+  static const ghostLookEveryM = 200.0;
+
+  /// Still several after this: race the most recently run one. If that turns
+  /// out wrong, [_leftGhostRoute] stops it.
+  static const ghostDecideByM = 1100.0;
+
+  Future<void> _autoDetectGhost(double distanceM) async {
     final routes = _routes;
     if (routes == null) return;
+    _ghostDetecting = true;
+    final runId = _runId;
     try {
-      final routeId = await routes.detectRoute(List.of(_path));
-      if (routeId == null || _racer != null || !state.value.isActive) return;
+      final fits = await routes.matchingRoutes(
+        List.of(_path),
+        except: _ghostRejected,
+      );
+      if (_racer != null || !state.value.isActive || _runId != runId) return;
+      if (fits.length > 1 && distanceM < ghostDecideByM) {
+        _ghostDetectAtM = distanceM + ghostLookEveryM;
+        return;
+      }
+      _ghostDetectAtM = null;
+      if (fits.isEmpty) return;
       final choice = _ghostSettings.raceBest
           ? GhostChoice.best
           : GhostChoice.last;
-      final run = await routes.ghostRun(routeId, choice);
+      final run = await routes.ghostRun(fits.first, choice);
       if (run == null || run.id == _runId) return;
       await _loadGhostRun(run.id, isBest: _ghostSettings.raceBest);
     } catch (e, st) {
+      _ghostDetectAtM = null;
       _log.warning('Ghost auto-detect failed', e, st);
+    } finally {
+      _ghostDetecting = false;
     }
+  }
+
+  /// True once the last 300 m were almost entirely off the ghost's course.
+  /// A short detour or a cut corner doesn't count.
+  bool _leftGhostRoute(RunTracker t, GhostRacer racer) {
+    if (_ghostPath.length < 2 ||
+        t.distanceM < ghostFirstLookM ||
+        t.distanceM - _ghostCheckedAtM < 100 ||
+        // Past the ghost's finish there is no course left to follow.
+        t.distanceM >= racer.ghost.totalDistanceM) {
+      return false;
+    }
+    _ghostCheckedAtM = t.distanceM;
+    return overlapFraction(tailOf(_path, 300), _ghostPath) < 0.2;
+  }
+
+  /// Stops the race and looks for the route the runner is really on.
+  void _stopGhost(RunTracker t) {
+    final route = _ghostRouteId;
+    if (route != null) _ghostRejected.add(route);
+    _racer = null;
+    _ghostLabel = null;
+    _ghostPath = const [];
+    _ghostRouteId = null;
+    _ghostDetectAtM = t.distanceM;
+    _cue('ghost     stopped: different route');
+    announcer.add(
+      Announcement.of(
+        GhostPhrases.stopped(),
+        key: 'ghost',
+        priority: AnnouncementPriority.high,
+      ),
+    );
+    _publishFromTracker();
   }
 
   Future<void> _loadGhostRun(String runId, {required bool isBest}) async {
@@ -478,11 +572,16 @@ class RunSessionController {
     if (routes == null) return;
     final ghost = await routes.loadGhost(runId);
     final run = await routes.getRun(runId);
+    final path = await routes.runPath(runId);
     if (ghost == null || run == null || !state.value.isActive) return;
     _racer = GhostRacer(
       ghost: ghost,
       intervalM: _ghostSettings.intervalM.toDouble(),
+      // Joined partway: the first update is at the next mark, not a past one.
+      startedAtM: _tracker?.distanceM ?? 0,
     );
+    _ghostPath = path;
+    _ghostRouteId = run.routeId;
     _ghostLabel = Fmt.shortDate(run.startedAt);
     announcer.add(
       Announcement.of(
@@ -523,17 +622,18 @@ class RunSessionController {
 
     final coach = _coach;
     if (coach != null) {
-      final events = coach.addSample(s.bpm, s.timestamp);
+      final events = coach.addSample(
+        s.bpm,
+        s.timestamp,
+        // Heart rate is *meant* to fall during a recovery test or while
+        // standing at a light: no zone cues.
+        moving: _recovery == null && !_isStandingStill(t),
+      );
       for (final e in events) {
         _cue(
           'coach     ${CoachPhrases.forEvent(e).text} '
-          '(smoothed ${coach.smoothedBpm?.round()})'
-          '${_recovery != null ? ' [muted: recovery test]' : ''}',
+          '(smoothed ${coach.smoothedBpm?.round()})',
         );
-      }
-      // Heart rate is *meant* to fall during a recovery test: no zone cues.
-      if (_recovery != null) return;
-      for (final e in events) {
         announcer.add(
           Announcement.of(
             CoachPhrases.forEvent(e),
@@ -548,6 +648,11 @@ class RunSessionController {
       }
     }
   }
+
+  /// Only when GPS is good enough to know: indoors there is none, and a
+  /// runner in a tunnel is still running.
+  bool _isStandingStill(RunTracker t) =>
+      !_indoor && t.isStopped && t.gpsQuality(_clock()) == GpsQuality.good;
 
   /// Called once a second by the timer (and directly by tests).
   void tick() {
@@ -696,13 +801,17 @@ class RunSessionController {
   void _announceStatusChanges(RunTracker t, DateTime now) {
     if (state.value.phase != RunPhase.running) return;
     if (_hr != null) {
+      _announceNoHeartRate(t, now);
       final live = !t.isHrStale(now);
       if (live && !_hrWasLive && t.lastHr != null && _ticks > 1) {
         // Only say "back" if we previously announced it was lost.
         if (_announcedHrLost) {
           announcer.add(Announcement.of(Spoken.fixed('hr_back'), key: 'hr'));
+        } else if (_announcedHrNone) {
+          announcer.add(Announcement.of(Spoken.fixed('hr_found'), key: 'hr'));
         }
         _announcedHrLost = false;
+        _announcedHrNone = false;
       } else if (!live && _hrWasLive) {
         announcer.add(
           Announcement.of(
@@ -734,6 +843,31 @@ class RunSessionController {
     if (good || gps == GpsQuality.lost) _gpsWasGood = good;
   }
 
+  /// Says so when a session never gets a heart rate. Without this the
+  /// runner hears "Zone coach is on" and then nothing at all.
+  void _announceNoHeartRate(RunTracker t, DateTime now) {
+    if (_announcedHrNone || t.lastHr != null) return;
+    final bluetoothOff = _hr?.state.problem == SensorProblem.bluetoothOff;
+    // Connecting normally takes up to half a minute. Bluetooth being off
+    // won't fix itself, so that is said early.
+    if (now.difference(t.startedAt) <
+        (bluetoothOff ? const Duration(seconds: 5) : noHrAfter)) {
+      return;
+    }
+    _announcedHrNone = true;
+    announcer.add(
+      Announcement.of(
+        Spoken.fixed(bluetoothOff ? 'hr_bluetooth_off' : 'hr_none'),
+        key: 'hr',
+        priority: AnnouncementPriority.high,
+      ),
+    );
+  }
+
+  /// No reading this long after the start: tell the runner.
+  static const noHrAfter = Duration(seconds: 45);
+
+  bool _announcedHrNone = false;
   bool _announcedHrLost = false;
   bool _announcedGpsLost = false;
 
@@ -757,6 +891,7 @@ class RunSessionController {
     final t = _tracker;
     if (t == null || state.value.phase != RunPhase.paused) return;
     t.resume(_clock());
+    _coach?.hold(_clock());
     _publishFromTracker(phase: RunPhase.running);
     announcer.add(
       Announcement.of(

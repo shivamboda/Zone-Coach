@@ -110,11 +110,12 @@ class GhostComparison {
 /// returns a comparison each time an interval boundary (default 500 m) is
 /// crossed.
 class GhostRacer {
-  GhostRacer({required this.ghost, this.intervalM = 500});
+  GhostRacer({required this.ghost, this.intervalM = 500, double startedAtM = 0})
+    : _lastIntervalIndex = (startedAtM / intervalM).floor();
 
   final Ghost ghost;
   final double intervalM;
-  int _lastIntervalIndex = 0;
+  int _lastIntervalIndex;
   bool _finishedGhost = false;
 
   /// The latest gap, for the screen (positive = ahead).

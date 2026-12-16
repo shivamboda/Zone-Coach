@@ -37,6 +37,7 @@ class BleHeartRateProvider implements HeartRateProvider {
   StreamSubscription<Uint8List>? _valueSub;
   bool _running = false;
   int _attempt = 0;
+  bool _everConnected = false;
   Timer? _retry;
 
   @override
@@ -48,20 +49,23 @@ class BleHeartRateProvider implements HeartRateProvider {
   @override
   SensorState get state => _state;
 
-  void _set(SensorStatus s, [String? message]) {
-    _state = SensorState(s, deviceName: deviceName, message: message);
-    if (!_states.isClosed) _states.add(_state);
+  void _emit(SensorState s) {
+    _state = s;
+    if (!_states.isClosed) _states.add(s);
   }
+
+  void _set(SensorStatus s) => _emit(SensorState(s, deviceName: deviceName));
 
   @override
   Future<void> start() async {
     if (_running) return;
     _running = true;
     _attempt = 0;
+    _everConnected = false;
     _connectionSub = UniversalBle.connectionStream(deviceId).listen((up) {
       if (!up && _running && _state.status == SensorStatus.connected) {
         _log.info('Disconnected from $deviceName');
-        _scheduleReconnect();
+        _retryAfter(SensorProblem.lost);
       }
     });
     await _connect();
@@ -69,12 +73,17 @@ class BleHeartRateProvider implements HeartRateProvider {
 
   Future<void> _connect() async {
     if (!_running) return;
-    _set(_attempt == 0 ? SensorStatus.connecting : SensorStatus.reconnecting);
+    // On a retry the last explanation stays up until something changes.
+    if (_state.problem == null) _set(SensorStatus.connecting);
     try {
-      final availability = await UniversalBle.getBluetoothAvailabilityState();
-      if (availability != AvailabilityState.poweredOn) {
-        _set(SensorStatus.failed, 'Bluetooth is off.');
-        _scheduleReconnect();
+      final blocked =
+          switch (await UniversalBle.getBluetoothAvailabilityState()) {
+            AvailabilityState.poweredOff => SensorProblem.bluetoothOff,
+            AvailabilityState.unauthorized => SensorProblem.noPermission,
+            _ => null,
+          };
+      if (blocked != null) {
+        _retryAfter(blocked);
         return;
       }
       await UniversalBle.connect(
@@ -85,14 +94,10 @@ class BleHeartRateProvider implements HeartRateProvider {
       final hasHr = services.any(
         (s) => BleUuidParser.compareStrings(s.uuid, HrUuids.service),
       );
+      if (!_running) return;
       if (!hasHr) {
-        _set(
-          SensorStatus.failed,
-          'This device isn’t sharing heart rate. Turn on heart-rate '
-          'sharing on it (see the tips on the sensor screen) and try again.',
-        );
         await _disconnectQuietly();
-        _running = false;
+        _retryAfter(SensorProblem.notSharing);
         return;
       }
       await _valueSub?.cancel();
@@ -106,12 +111,14 @@ class BleHeartRateProvider implements HeartRateProvider {
         HrUuids.service,
         HrUuids.measurement,
       );
+      if (!_running) return;
       _attempt = 0;
+      _everConnected = true;
       _set(SensorStatus.connected);
       _log.info('Connected to $deviceName');
     } catch (e) {
       _log.warning('Connect to $deviceName failed: $e');
-      _scheduleReconnect();
+      _retryAfter(_everConnected ? SensorProblem.lost : SensorProblem.notFound);
     }
   }
 
@@ -123,18 +130,31 @@ class BleHeartRateProvider implements HeartRateProvider {
     );
   }
 
-  void _scheduleReconnect() {
+  /// Says what's wrong and tries again after a growing pause.
+  void _retryAfter(SensorProblem problem) {
     if (!_running) return;
     _retry?.cancel();
     _attempt++;
-    // 2 s, 4 s, 8 s … capped at 30 s.
-    final delay = Duration(seconds: math.min(30, 1 << math.min(_attempt, 5)));
-    _set(
-      SensorStatus.reconnecting,
-      'Connection lost. Retrying in ${delay.inSeconds} s…',
+    _emit(
+      SensorState(
+        problem.status,
+        deviceName: deviceName,
+        message: problem.message(deviceName),
+        problem: problem,
+      ),
     );
-    _retry = Timer(delay, () => unawaited(_connect()));
+    _retry = Timer(
+      retryDelay(_attempt, everConnected: _everConnected),
+      () => unawaited(_connect()),
+    );
   }
+
+  /// 2 s, 4 s, 8 s … capped at 30 s once it has worked. Before the first
+  /// connection the runner is waiting for it, so at most 8 s.
+  static Duration retryDelay(int attempt, {required bool everConnected}) =>
+      Duration(
+        seconds: math.min(everConnected ? 30 : 8, 1 << math.min(attempt, 5)),
+      );
 
   Future<void> _disconnectQuietly() async {
     try {
