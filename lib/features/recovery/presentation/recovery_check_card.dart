@@ -138,6 +138,23 @@ class RecoveryHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = session;
+    // A result saved moments ago draws itself once; older ones just show.
+    final fresh =
+        s != null &&
+        isCounted(s) &&
+        DateTime.now().difference(s.createdAt).inSeconds.abs() < 20 &&
+        !MediaQuery.disableAnimationsOf(context);
+    if (!fresh) return _card(context, 1);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 1300),
+      builder: (context, p, _) => _card(context, p),
+    );
+  }
+
+  /// [p] 0–1: how much of the curve is drawn; the pill fades in last.
+  Widget _card(BuildContext context, double p) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final accent = AppPalette.of(context).data;
@@ -204,7 +221,12 @@ class RecoveryHero extends StatelessWidget {
                       ),
                       if (chip != null) ...[
                         const SizedBox(height: AppSpacing.sm),
-                        Pill(chip.$1, color: chip.$2),
+                        Opacity(
+                          opacity: Curves.easeOut.transform(
+                            ((p - 0.75) / 0.25).clamp(0.0, 1.0),
+                          ),
+                          child: Pill(chip.$1, color: chip.$2),
+                        ),
                       ],
                     ],
                   ),
@@ -222,6 +244,9 @@ class RecoveryHero extends StatelessWidget {
                       muted: muted,
                       surface:
                           theme.cardTheme.color ?? theme.colorScheme.surface,
+                      progress: Curves.easeInOutCubic.transform(
+                        (p / 0.8).clamp(0.0, 1.0),
+                      ),
                     ),
                   ),
                 ),
@@ -322,7 +347,11 @@ class DescentPainter extends CustomPainter {
     required this.line,
     required this.muted,
     required this.surface,
+    this.progress = 1,
   });
+
+  /// 0–1: how much of the curve is drawn, start to 2 min.
+  final double progress;
 
   final int? start;
   final int? hr60;
@@ -383,12 +412,21 @@ class DescentPainter extends CustomPainter {
           ..shader = LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [line.withValues(alpha: 0.22), line.withValues(alpha: 0)],
+            colors: [
+              line.withValues(alpha: 0.22 * progress),
+              line.withValues(alpha: 0),
+            ],
           ).createShader(Offset.zero & size),
       );
-      canvas.drawPath(path, stroke);
+      if (progress >= 1) {
+        canvas.drawPath(path, stroke);
+      } else {
+        for (final m in path.computeMetrics()) {
+          canvas.drawPath(m.extractPath(0, m.length * progress), stroke);
+        }
+      }
     }
-    if (tickY != null) {
+    if (tickY != null && progress >= 1) {
       canvas.drawLine(
         Offset(pts[1].dx - 9, tickY),
         Offset(pts[1].dx + 9, tickY),
@@ -399,7 +437,12 @@ class DescentPainter extends CustomPainter {
       );
     }
     for (var i = 0; i < 3; i++) {
-      final r = i == 1 ? 5.0 : 4.0;
+      // Each dot pops in as the line reaches it.
+      final reach = ghost
+          ? 1.0
+          : ((progress - i / 2) / 0.1 + 1).clamp(0.0, 1.0);
+      if (reach <= 0) continue;
+      final r = (i == 1 ? 5.0 : 4.0) * reach;
       canvas.drawCircle(pts[i], r + 2, Paint()..color = surface);
       canvas.drawCircle(
         pts[i],
@@ -416,6 +459,7 @@ class DescentPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(DescentPainter o) =>
+      o.progress != progress ||
       o.start != start ||
       o.hr60 != hr60 ||
       o.hr120 != hr120 ||

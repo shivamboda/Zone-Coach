@@ -18,9 +18,12 @@ import 'widgets/zone_change_sheet.dart';
 /// The in-run screen: huge glanceable numbers, honest sensor status, and
 /// controls that are hard to trigger by accident.
 class LiveRunView extends StatelessWidget {
-  const LiveRunView({required this.controller, super.key});
+  const LiveRunView({required this.controller, this.finishKey, super.key});
 
   final RunSessionController controller;
+
+  /// On "Hold to finish", so the summary can grow out of it.
+  final Key? finishKey;
 
   @override
   Widget build(BuildContext context) {
@@ -152,7 +155,11 @@ class LiveRunView extends StatelessWidget {
                   ],
                   const Spacer(),
                   const SizedBox(height: AppSpacing.sm),
-                  _Controls(controller: controller, paused: paused),
+                  _Controls(
+                    controller: controller,
+                    paused: paused,
+                    finishKey: finishKey,
+                  ),
                 ],
               ),
             ),
@@ -345,9 +352,14 @@ class _HeartRate extends StatelessWidget {
 }
 
 class _Controls extends StatelessWidget {
-  const _Controls({required this.controller, required this.paused});
+  const _Controls({
+    required this.controller,
+    required this.paused,
+    this.finishKey,
+  });
   final RunSessionController controller;
   final bool paused;
+  final Key? finishKey;
 
   @override
   Widget build(BuildContext context) {
@@ -381,6 +393,7 @@ class _Controls extends StatelessWidget {
         const SizedBox(width: AppSpacing.md),
         Expanded(
           child: HoldToConfirmButton(
+            key: finishKey,
             label: 'Hold to finish',
             icon: Icons.stop_rounded,
             onConfirmed: controller.stop,

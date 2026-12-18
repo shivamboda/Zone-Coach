@@ -21,11 +21,14 @@ class RunScreen extends ConsumerStatefulWidget {
 }
 
 class _RunScreenState extends ConsumerState<RunScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   final _startKey = GlobalKey();
+  final _finishKey = GlobalKey();
 
-  /// Centre of the Start button, in this screen's coordinates.
+  /// Centres of the Start and Hold-to-finish buttons, in this screen's
+  /// coordinates.
   Offset? _from;
+  Offset? _finishFrom;
   RunPhase? _last;
 
   /// 0 → 1: the circle grows and fades into the run screen. 1 = done.
@@ -35,19 +38,31 @@ class _RunScreenState extends ConsumerState<RunScreen>
     value: 1,
   );
 
+  /// The same, finishing: the summary grows out of "Hold to finish".
+  late final AnimationController _finish = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 750),
+    value: 1,
+  );
+
   @override
   void dispose() {
     _reveal.dispose();
+    _finish.dispose();
     super.dispose();
   }
 
-  void _rememberStart() {
+  /// Where [key]'s widget sits, after this frame is laid out.
+  void _remember(GlobalKey key, void Function(Offset) save) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final button = _startKey.currentContext?.findRenderObject();
+      if (!mounted) return;
+      final button = key.currentContext?.findRenderObject();
       final me = context.findRenderObject();
       if (button is RenderBox && me is RenderBox && button.attached) {
-        _from = me.globalToLocal(
-          button.localToGlobal(button.size.center(Offset.zero)),
+        save(
+          me.globalToLocal(
+            button.localToGlobal(button.size.center(Offset.zero)),
+          ),
         );
       }
     });
@@ -56,11 +71,16 @@ class _RunScreenState extends ConsumerState<RunScreen>
   void _onPhase(RunPhase phase) {
     final last = _last;
     _last = phase;
+    if (MediaQuery.disableAnimationsOf(context)) return;
     if (phase == RunPhase.running &&
         (last == RunPhase.starting || last == RunPhase.idle) &&
-        _from != null &&
-        !MediaQuery.disableAnimationsOf(context)) {
+        _from != null) {
       _reveal.forward(from: 0);
+    }
+    if (phase == RunPhase.finished &&
+        (last == RunPhase.running || last == RunPhase.paused) &&
+        _finishFrom != null) {
+      _finish.forward(from: 0);
     }
   }
 
@@ -73,19 +93,36 @@ class _RunScreenState extends ConsumerState<RunScreen>
         _onPhase(s.phase);
         return switch (s.phase) {
           RunPhase.idle || RunPhase.starting => _preRun(s),
-          RunPhase.running || RunPhase.paused => _GrowFrom(
-            animation: _reveal,
-            from: _from,
-            child: Scaffold(body: LiveRunView(controller: controller)),
+          RunPhase.running || RunPhase.paused => _live(controller),
+          RunPhase.finished => _GrowFrom(
+            animation: _finish,
+            from: _finishFrom,
+            startRadius: 32,
+            // The finish button's dark red, fading to the page.
+            color: Color.alphaBlend(
+              AppColors.danger.withValues(alpha: 0.22),
+              Theme.of(context).scaffoldBackgroundColor,
+            ),
+            child: _summary(context, s, controller),
           ),
-          RunPhase.finished => _summary(context, s, controller),
         };
       },
     );
   }
 
+  Widget _live(RunSessionController controller) {
+    _remember(_finishKey, (o) => _finishFrom = o);
+    return _GrowFrom(
+      animation: _reveal,
+      from: _from,
+      child: Scaffold(
+        body: LiveRunView(controller: controller, finishKey: _finishKey),
+      ),
+    );
+  }
+
   Widget _preRun(LiveRunState s) {
-    _rememberStart();
+    _remember(_startKey, (o) => _from = o);
     return Scaffold(
       appBar: AppBar(title: const Text('Run')),
       body: PreRunView(
@@ -147,14 +184,19 @@ class _GrowFrom extends StatelessWidget {
     required this.animation,
     required this.from,
     required this.child,
+    this.startRadius = 84,
+    this.color = AppColors.volt,
   });
 
   final Animation<double> animation;
   final Offset? from;
   final Widget child;
 
-  /// The Start button's radius.
-  static const _startRadius = 84.0;
+  /// Size of the button it grows out of (the Start button by default).
+  final double startRadius;
+
+  /// The button's colour, which fades to the page colour as it grows.
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
@@ -163,8 +205,9 @@ class _GrowFrom extends StatelessWidget {
       animation: animation,
       child: child,
       builder: (context, child) {
-        final t = animation.value;
-        if (t >= 1 || from == null) return child!;
+        // Same widget tree before, during and after, so the page isn't
+        // rebuilt from scratch when the animation ends.
+        final t = from == null ? 1.0 : animation.value;
         final grow = Curves.easeInOutCubic.transform((t / 0.7).clamp(0, 1));
         final tint = Curves.easeInOut.transform(
           ((t - 0.1) / 0.6).clamp(0.0, 1.0),
@@ -172,7 +215,7 @@ class _GrowFrom extends StatelessWidget {
         final show = Curves.easeOut.transform(((t - 0.55) / 0.45).clamp(0, 1));
         return LayoutBuilder(
           builder: (context, c) {
-            final o = from!;
+            final o = from ?? Offset.zero;
             // Far enough to cover the furthest corner.
             final far = [
               o,
@@ -200,8 +243,8 @@ class _GrowFrom extends StatelessWidget {
                         child: CustomPaint(
                           painter: _CirclePainter(
                             center: o,
-                            radius: _startRadius + (far - _startRadius) * grow,
-                            color: Color.lerp(AppColors.volt, page, tint)!,
+                            radius: startRadius + (far - startRadius) * grow,
+                            color: Color.lerp(color, page, tint)!,
                           ),
                         ),
                       ),

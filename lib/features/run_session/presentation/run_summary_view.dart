@@ -156,18 +156,24 @@ class _Body extends StatelessWidget {
           Semantics(
             label: '${Fmt.km(run.distanceM)} kilometres',
             excludeSemantics: true,
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: Fmt.km(run.distanceM),
-                    style: theme.textTheme.displayLarge?.copyWith(fontSize: 88),
-                  ),
-                  TextSpan(
-                    text: ' km',
-                    style: theme.textTheme.titleLarge?.copyWith(color: muted),
-                  ),
-                ],
+            child: CountUp(
+              to: run.distanceM,
+              enabled: justFinished,
+              builder: (v) => Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: Fmt.km(v),
+                      style: theme.textTheme.displayLarge?.copyWith(
+                        fontSize: 88,
+                      ),
+                    ),
+                    TextSpan(
+                      text: ' km',
+                      style: theme.textTheme.titleLarge?.copyWith(color: muted),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -186,7 +192,12 @@ class _Body extends StatelessWidget {
         Builder(
           builder: (context) {
             final stats = [
-              _StatCard(label: 'Time', value: Fmt.duration(run.movingTimeMs)),
+              CountUp(
+                to: run.movingTimeMs.toDouble(),
+                enabled: justFinished,
+                builder: (v) =>
+                    _StatCard(label: 'Time', value: Fmt.duration(v.round())),
+              ),
               if (run.isRunning)
                 _StatCard(
                   label: 'Avg pace',
@@ -683,5 +694,33 @@ class RunSummaryTitle extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final run = ref.watch(runDetailsProvider(runId)).value?.run;
     return Text(run == null || run.isRunning ? 'Run' : 'Workout');
+  }
+}
+
+/// A number counting up from zero once, as the summary appears.
+class CountUp extends StatelessWidget {
+  const CountUp({
+    required this.to,
+    required this.builder,
+    this.enabled = true,
+    super.key,
+  });
+
+  final double to;
+  final Widget Function(double value) builder;
+
+  /// Off: shows [to] straight away (an older run opened from History).
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!enabled || MediaQuery.disableAnimationsOf(context)) return builder(to);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: to),
+      duration: const Duration(milliseconds: 1100),
+      // Waits for the summary to grow in, then counts.
+      curve: const Interval(0.35, 1, curve: Curves.easeOutCubic),
+      builder: (context, v, _) => builder(v),
+    );
   }
 }
