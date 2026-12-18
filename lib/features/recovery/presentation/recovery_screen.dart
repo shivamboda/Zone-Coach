@@ -28,10 +28,17 @@ class _RecoveryScreenState extends ConsumerState<RecoveryScreen> {
   /// Null until the user picks a tab: then the type of the latest test.
   RecoveryMode? _picked;
 
+  /// Starting zone to compare (0 = all). Null: the latest test's zone.
+  int? _pickedZone;
+
   @override
   Widget build(BuildContext context) {
     final sessions = ref.watch(recoverySessionsProvider);
     final now = ref.watch(clockProvider)();
+    final zones = ref.watch(zoneSettingsProvider).value?.zones;
+    // Older tests didn't store their zone: work it out from today's zones.
+    int zoneOf(RecoverySession s) =>
+        s.startZone ?? zones?.zoneOf(s.startHr) ?? 0;
     return Scaffold(
       appBar: AppBar(title: const Text('Recovery')),
       body: sessions.when(
@@ -41,9 +48,25 @@ class _RecoveryScreenState extends ConsumerState<RecoveryScreen> {
           if (all.isEmpty) return const _Empty();
           final mode = _picked ?? all.first.mode;
           final ofMode = all.where((s) => s.mode == mode).toList();
-          final complete = ofMode
+          final completeAll = ofMode
               .where((s) => s.status == RecoveryStatus.complete)
               .toList();
+          final zonesTested = {
+            for (final s in completeAll) zoneOf(s),
+          }.where((z) => z > 0).toList()..sort();
+          var zone =
+              _pickedZone ??
+              (completeAll.isEmpty ? 0 : zoneOf(completeAll.first));
+          if (zone != 0 && !zonesTested.contains(zone)) zone = 0;
+          // Like with like: a drop from zone 5 isn't comparable with one
+          // from zone 3.
+          final complete = zone == 0
+              ? completeAll
+              : completeAll.where((s) => zoneOf(s) == zone).toList();
+          final bestIds = {
+            for (final z in zonesTested)
+              _best(completeAll.where((s) => zoneOf(s) == z))?.id,
+          };
           return ListView(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.md,
@@ -64,21 +87,52 @@ class _RecoveryScreenState extends ConsumerState<RecoveryScreen> {
                     label: Text('Active'),
                     icon: Icon(Icons.directions_walk_rounded),
                   ),
+                  ButtonSegment(
+                    value: RecoveryMode.afterRun,
+                    label: Text('After run'),
+                    icon: Icon(Icons.flag_rounded),
+                  ),
                 ],
+                showSelectedIcon: false,
                 selected: {mode},
-                onSelectionChanged: (s) => setState(() => _picked = s.first),
+                onSelectionChanged: (s) => setState(() {
+                  _picked = s.first;
+                  _pickedZone = null;
+                }),
               ),
+              if (zonesTested.length > 1) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  children: [
+                    for (final z in [...zonesTested, 0])
+                      ChoiceChip(
+                        label: Text(z == 0 ? 'All' : 'Zone $z'),
+                        showCheckmark: false,
+                        selected: z == zone,
+                        onSelected: (_) => setState(() => _pickedZone = z),
+                      ),
+                  ],
+                ),
+              ],
               const SizedBox(height: AppSpacing.md),
               if (complete.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(AppSpacing.lg),
                   child: Text(
-                    'No complete ${mode.name} tests yet.',
+                    mode == RecoveryMode.afterRun
+                        ? 'No checks yet. One runs by itself when you finish '
+                              'a run in zone 3 or above.'
+                        : 'No complete ${mode.name} tests yet.',
                     textAlign: TextAlign.center,
                   ),
                 )
               else ...[
-                _Latest(session: complete.first, all: complete),
+                _Latest(
+                  session: complete.first,
+                  all: complete,
+                  zone: zoneOf(complete.first),
+                ),
                 const SizedBox(height: AppSpacing.md),
                 _Bests(complete: complete),
                 if (complete.length >= 2) ...[
@@ -100,15 +154,8 @@ class _RecoveryScreenState extends ConsumerState<RecoveryScreen> {
               for (final s in ofMode)
                 _SessionTile(
                   session: s,
-                  isBest:
-                      complete.isNotEmpty &&
-                      s.id ==
-                          complete
-                              .reduce(
-                                (a, b) =>
-                                    _drop(b, b.hr60) > _drop(a, a.hr60) ? b : a,
-                              )
-                              .id,
+                  zone: zoneOf(s),
+                  isBest: bestIds.contains(s.id),
                 ),
               const SizedBox(height: AppSpacing.md),
               const _Disclaimer(),
@@ -122,10 +169,16 @@ class _RecoveryScreenState extends ConsumerState<RecoveryScreen> {
 
 int _drop(RecoverySession s, int? later) => s.startHr - later!;
 
+/// Biggest 1-minute drop, or null.
+RecoverySession? _best(Iterable<RecoverySession> l) => l.isEmpty
+    ? null
+    : l.reduce((a, b) => _drop(b, b.hr60) > _drop(a, a.hr60) ? b : a);
+
 class _Latest extends StatelessWidget {
-  const _Latest({required this.session, required this.all});
+  const _Latest({required this.session, required this.all, required this.zone});
   final RecoverySession session;
   final List<RecoverySession> all;
+  final int zone;
 
   @override
   Widget build(BuildContext context) {
@@ -153,6 +206,7 @@ class _Latest extends StatelessWidget {
                 child: _BigDrop(
                   label: '1 MIN',
                   value: d60,
+                  startHr: session.startHr,
                   color: oneMinColor(context),
                 ),
               ),
@@ -160,6 +214,7 @@ class _Latest extends StatelessWidget {
                 child: _BigDrop(
                   label: '2 MIN',
                   value: d120,
+                  startHr: session.startHr,
                   color: twoMinColor(context),
                 ),
               ),
@@ -168,6 +223,7 @@ class _Latest extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           Text(
             'From ${session.startHr} bpm'
+            '${zone > 0 ? ' (zone $zone)' : ''}'
             '${avg60 == null ? '' : ' · ${_vsAverage(d60, avg60)}'}',
             style: theme.textTheme.bodyMedium?.copyWith(color: muted),
           ),
@@ -189,10 +245,12 @@ class _BigDrop extends StatelessWidget {
   const _BigDrop({
     required this.label,
     required this.value,
+    required this.startHr,
     required this.color,
   });
   final String label;
   final int value;
+  final int startHr;
   final Color color;
 
   @override
@@ -215,7 +273,10 @@ class _BigDrop extends StatelessWidget {
         Text.rich(
           TextSpan(
             children: [
-              TextSpan(text: '−$value', style: theme.textTheme.displayMedium),
+              TextSpan(
+                text: formatDrop(value),
+                style: theme.textTheme.displayMedium,
+              ),
               TextSpan(
                 text: ' bpm',
                 style: theme.textTheme.titleMedium?.copyWith(
@@ -224,6 +285,10 @@ class _BigDrop extends StatelessWidget {
               ),
             ],
           ),
+        ),
+        Text(
+          '${dropPercent(startHr, value)}% of start',
+          style: theme.textTheme.titleSmall?.copyWith(color: color),
         ),
       ],
     );
@@ -270,7 +335,11 @@ class _PbCard extends StatelessWidget {
             child: FittedBox(
               alignment: Alignment.centerLeft,
               fit: BoxFit.scaleDown,
-              child: StatTile(label: label, value: '−$value', unit: 'bpm'),
+              child: StatTile(
+                label: label,
+                value: formatDrop(value),
+                unit: 'bpm',
+              ),
             ),
           ),
         ],
@@ -381,7 +450,10 @@ class _Periods extends StatelessWidget {
     ) {
       final l = list.toList();
       if (l.isEmpty) return '—';
-      return '−${(l.map((s) => _drop(s, f(s))).reduce((a, b) => a + b) / l.length).round()}';
+      return formatDrop(
+        (l.map((s) => _drop(s, f(s))).reduce((a, b) => a + b) / l.length)
+            .round(),
+      );
     }
 
     final week = complete.where((s) => !s.startedAt.isBefore(weekStart));
@@ -424,8 +496,13 @@ class _Periods extends StatelessWidget {
 }
 
 class _SessionTile extends StatelessWidget {
-  const _SessionTile({required this.session, this.isBest = false});
+  const _SessionTile({
+    required this.session,
+    required this.zone,
+    this.isBest = false,
+  });
   final RecoverySession session;
+  final int zone;
   final bool isBest;
 
   @override
@@ -433,7 +510,11 @@ class _SessionTile extends StatelessWidget {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final complete = session.status == RecoveryStatus.complete;
-    String d(int? v) => v == null ? '—' : '−${session.startHr - v}';
+    String d(int? v) => v == null ? '—' : formatDrop(session.startHr - v);
+    String pct(int? v) => v == null
+        ? '—'
+        : '${dropPercent(session.startHr, session.startHr - v)}%';
+
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Card(
@@ -458,9 +539,9 @@ class _SessionTile extends StatelessWidget {
                         style: theme.textTheme.titleMedium,
                       ),
                       Text(
-                        '${Fmt.shortDate(session.startedAt)} · from '
-                        '${session.startHr} bpm'
-                        '${complete ? '' : ' · incomplete'}',
+                        '${Fmt.shortDate(session.startedAt)}'
+                        '${zone > 0 ? ' · zone $zone' : ''} · '
+                        '${complete ? '${pct(session.hr60)} / ${pct(session.hr120)}' : 'not counted'}',
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: muted,
                         ),
@@ -490,7 +571,8 @@ class _Empty extends StatelessWidget {
     icon: Icons.monitor_heart_rounded,
     title: 'No recovery tests yet',
     steps: [
-      'During a run, push hard for a minute or two.',
+      'Finish a run in zone 3 or above: a 2-minute check starts by '
+          'itself. Or during a run, after a hard minute or two:',
       'Tap "Recovery test" on the run screen, then stand still (passive) '
           'or walk easily (active).',
       'After 2 minutes you\'ll hear how far your heart rate dropped. A '

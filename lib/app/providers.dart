@@ -135,6 +135,9 @@ final zoneSettingsProvider = StreamProvider(
 final autoPauseProvider = StreamProvider(
   (ref) => ref.watch(settingsRepositoryProvider).watchAutoPause(),
 );
+final recoveryAfterRunProvider = StreamProvider(
+  (ref) => ref.watch(settingsRepositoryProvider).watchRecoveryAfterRun(),
+);
 
 /// Outdoor (false) or indoor (true), remembered between sessions.
 final indoorProvider = StreamProvider(

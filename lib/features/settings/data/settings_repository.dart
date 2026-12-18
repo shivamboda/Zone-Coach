@@ -46,6 +46,7 @@ class SettingsRepository {
   static const _sensorNameKey = 'hr_sensor_name';
   static const _voiceKey = 'voice_enabled';
   static const _autoPauseKey = 'auto_pause_enabled';
+  static const _afterRunKey = 'recovery_after_run';
   static const _indoorKey = 'run_indoor';
   static const _machineKey = 'indoor_machine';
   static const _setupHiddenKey = 'setup_hidden';
@@ -141,6 +142,13 @@ class SettingsRepository {
       _watch(_autoPauseKey).map((v) => v == 'true');
   Future<bool> getAutoPause() async => await _get(_autoPauseKey) == 'true';
   Future<void> setAutoPause(bool on) => _set(_autoPauseKey, '$on');
+
+  /// The automatic recovery check after finishing. On unless turned off.
+  Stream<bool> watchRecoveryAfterRun() =>
+      _watch(_afterRunKey).map((v) => v != 'false');
+  Future<bool> getRecoveryAfterRun() async =>
+      await _get(_afterRunKey) != 'false';
+  Future<void> setRecoveryAfterRun(bool on) => _set(_afterRunKey, '$on');
 
   // ---- Zone Coach ----
   static const _ageKey = 'zone_age';

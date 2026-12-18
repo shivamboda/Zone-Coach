@@ -2535,6 +2535,17 @@ class $RecoverySessionsTable extends RecoverySessions
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _startZoneMeta = const VerificationMeta(
+    'startZone',
+  );
+  @override
+  late final GeneratedColumn<int> startZone = GeneratedColumn<int>(
+    'start_zone',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _hr60Meta = const VerificationMeta('hr60');
   @override
   late final GeneratedColumn<int> hr60 = GeneratedColumn<int>(
@@ -2573,6 +2584,7 @@ class $RecoverySessionsTable extends RecoverySessions
     mode,
     status,
     startHr,
+    startZone,
     hr60,
     hr120,
     hrSource,
@@ -2631,6 +2643,12 @@ class $RecoverySessionsTable extends RecoverySessions
       );
     } else if (isInserting) {
       context.missing(_startHrMeta);
+    }
+    if (data.containsKey('start_zone')) {
+      context.handle(
+        _startZoneMeta,
+        startZone.isAcceptableOrUnknown(data['start_zone']!, _startZoneMeta),
+      );
     }
     if (data.containsKey('hr60')) {
       context.handle(
@@ -2693,6 +2711,10 @@ class $RecoverySessionsTable extends RecoverySessions
         DriftSqlType.int,
         data['${effectivePrefix}start_hr'],
       )!,
+      startZone: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}start_zone'],
+      ),
       hr60: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}hr60'],
@@ -2734,6 +2756,10 @@ class RecoverySession extends DataClass implements Insertable<RecoverySession> {
   final RecoveryStatus status;
   final int startHr;
 
+  /// Heart-rate zone of [startHr] when the test was taken (v4). Drops are
+  /// only compared between tests that started in the same zone.
+  final int? startZone;
+
   /// Null means "not measured" — we never invent a value.
   final int? hr60;
   final int? hr120;
@@ -2748,6 +2774,7 @@ class RecoverySession extends DataClass implements Insertable<RecoverySession> {
     required this.mode,
     required this.status,
     required this.startHr,
+    this.startZone,
     this.hr60,
     this.hr120,
     required this.hrSource,
@@ -2776,6 +2803,9 @@ class RecoverySession extends DataClass implements Insertable<RecoverySession> {
       );
     }
     map['start_hr'] = Variable<int>(startHr);
+    if (!nullToAbsent || startZone != null) {
+      map['start_zone'] = Variable<int>(startZone);
+    }
     if (!nullToAbsent || hr60 != null) {
       map['hr60'] = Variable<int>(hr60);
     }
@@ -2805,6 +2835,9 @@ class RecoverySession extends DataClass implements Insertable<RecoverySession> {
       mode: Value(mode),
       status: Value(status),
       startHr: Value(startHr),
+      startZone: startZone == null && nullToAbsent
+          ? const Value.absent()
+          : Value(startZone),
       hr60: hr60 == null && nullToAbsent ? const Value.absent() : Value(hr60),
       hr120: hr120 == null && nullToAbsent
           ? const Value.absent()
@@ -2832,6 +2865,7 @@ class RecoverySession extends DataClass implements Insertable<RecoverySession> {
         serializer.fromJson<String>(json['status']),
       ),
       startHr: serializer.fromJson<int>(json['startHr']),
+      startZone: serializer.fromJson<int?>(json['startZone']),
       hr60: serializer.fromJson<int?>(json['hr60']),
       hr120: serializer.fromJson<int?>(json['hr120']),
       hrSource: $RecoverySessionsTable.$converterhrSource.fromJson(
@@ -2856,6 +2890,7 @@ class RecoverySession extends DataClass implements Insertable<RecoverySession> {
         $RecoverySessionsTable.$converterstatus.toJson(status),
       ),
       'startHr': serializer.toJson<int>(startHr),
+      'startZone': serializer.toJson<int?>(startZone),
       'hr60': serializer.toJson<int?>(hr60),
       'hr120': serializer.toJson<int?>(hr120),
       'hrSource': serializer.toJson<String>(
@@ -2874,6 +2909,7 @@ class RecoverySession extends DataClass implements Insertable<RecoverySession> {
     RecoveryMode? mode,
     RecoveryStatus? status,
     int? startHr,
+    Value<int?> startZone = const Value.absent(),
     Value<int?> hr60 = const Value.absent(),
     Value<int?> hr120 = const Value.absent(),
     HrSourceKind? hrSource,
@@ -2887,6 +2923,7 @@ class RecoverySession extends DataClass implements Insertable<RecoverySession> {
     mode: mode ?? this.mode,
     status: status ?? this.status,
     startHr: startHr ?? this.startHr,
+    startZone: startZone.present ? startZone.value : this.startZone,
     hr60: hr60.present ? hr60.value : this.hr60,
     hr120: hr120.present ? hr120.value : this.hr120,
     hrSource: hrSource ?? this.hrSource,
@@ -2902,6 +2939,7 @@ class RecoverySession extends DataClass implements Insertable<RecoverySession> {
       mode: data.mode.present ? data.mode.value : this.mode,
       status: data.status.present ? data.status.value : this.status,
       startHr: data.startHr.present ? data.startHr.value : this.startHr,
+      startZone: data.startZone.present ? data.startZone.value : this.startZone,
       hr60: data.hr60.present ? data.hr60.value : this.hr60,
       hr120: data.hr120.present ? data.hr120.value : this.hr120,
       hrSource: data.hrSource.present ? data.hrSource.value : this.hrSource,
@@ -2920,6 +2958,7 @@ class RecoverySession extends DataClass implements Insertable<RecoverySession> {
           ..write('mode: $mode, ')
           ..write('status: $status, ')
           ..write('startHr: $startHr, ')
+          ..write('startZone: $startZone, ')
           ..write('hr60: $hr60, ')
           ..write('hr120: $hr120, ')
           ..write('hrSource: $hrSource')
@@ -2938,6 +2977,7 @@ class RecoverySession extends DataClass implements Insertable<RecoverySession> {
     mode,
     status,
     startHr,
+    startZone,
     hr60,
     hr120,
     hrSource,
@@ -2955,6 +2995,7 @@ class RecoverySession extends DataClass implements Insertable<RecoverySession> {
           other.mode == this.mode &&
           other.status == this.status &&
           other.startHr == this.startHr &&
+          other.startZone == this.startZone &&
           other.hr60 == this.hr60 &&
           other.hr120 == this.hr120 &&
           other.hrSource == this.hrSource);
@@ -2970,6 +3011,7 @@ class RecoverySessionsCompanion extends UpdateCompanion<RecoverySession> {
   final Value<RecoveryMode> mode;
   final Value<RecoveryStatus> status;
   final Value<int> startHr;
+  final Value<int?> startZone;
   final Value<int?> hr60;
   final Value<int?> hr120;
   final Value<HrSourceKind> hrSource;
@@ -2984,6 +3026,7 @@ class RecoverySessionsCompanion extends UpdateCompanion<RecoverySession> {
     this.mode = const Value.absent(),
     this.status = const Value.absent(),
     this.startHr = const Value.absent(),
+    this.startZone = const Value.absent(),
     this.hr60 = const Value.absent(),
     this.hr120 = const Value.absent(),
     this.hrSource = const Value.absent(),
@@ -2999,6 +3042,7 @@ class RecoverySessionsCompanion extends UpdateCompanion<RecoverySession> {
     required RecoveryMode mode,
     required RecoveryStatus status,
     required int startHr,
+    this.startZone = const Value.absent(),
     this.hr60 = const Value.absent(),
     this.hr120 = const Value.absent(),
     required HrSourceKind hrSource,
@@ -3018,6 +3062,7 @@ class RecoverySessionsCompanion extends UpdateCompanion<RecoverySession> {
     Expression<String>? mode,
     Expression<String>? status,
     Expression<int>? startHr,
+    Expression<int>? startZone,
     Expression<int>? hr60,
     Expression<int>? hr120,
     Expression<String>? hrSource,
@@ -3033,6 +3078,7 @@ class RecoverySessionsCompanion extends UpdateCompanion<RecoverySession> {
       if (mode != null) 'mode': mode,
       if (status != null) 'status': status,
       if (startHr != null) 'start_hr': startHr,
+      if (startZone != null) 'start_zone': startZone,
       if (hr60 != null) 'hr60': hr60,
       if (hr120 != null) 'hr120': hr120,
       if (hrSource != null) 'hr_source': hrSource,
@@ -3050,6 +3096,7 @@ class RecoverySessionsCompanion extends UpdateCompanion<RecoverySession> {
     Value<RecoveryMode>? mode,
     Value<RecoveryStatus>? status,
     Value<int>? startHr,
+    Value<int?>? startZone,
     Value<int?>? hr60,
     Value<int?>? hr120,
     Value<HrSourceKind>? hrSource,
@@ -3065,6 +3112,7 @@ class RecoverySessionsCompanion extends UpdateCompanion<RecoverySession> {
       mode: mode ?? this.mode,
       status: status ?? this.status,
       startHr: startHr ?? this.startHr,
+      startZone: startZone ?? this.startZone,
       hr60: hr60 ?? this.hr60,
       hr120: hr120 ?? this.hr120,
       hrSource: hrSource ?? this.hrSource,
@@ -3106,6 +3154,9 @@ class RecoverySessionsCompanion extends UpdateCompanion<RecoverySession> {
     if (startHr.present) {
       map['start_hr'] = Variable<int>(startHr.value);
     }
+    if (startZone.present) {
+      map['start_zone'] = Variable<int>(startZone.value);
+    }
     if (hr60.present) {
       map['hr60'] = Variable<int>(hr60.value);
     }
@@ -3135,6 +3186,7 @@ class RecoverySessionsCompanion extends UpdateCompanion<RecoverySession> {
           ..write('mode: $mode, ')
           ..write('status: $status, ')
           ..write('startHr: $startHr, ')
+          ..write('startZone: $startZone, ')
           ..write('hr60: $hr60, ')
           ..write('hr120: $hr120, ')
           ..write('hrSource: $hrSource, ')
@@ -5299,6 +5351,7 @@ typedef $$RecoverySessionsTableCreateCompanionBuilder =
       required RecoveryMode mode,
       required RecoveryStatus status,
       required int startHr,
+      Value<int?> startZone,
       Value<int?> hr60,
       Value<int?> hr120,
       required HrSourceKind hrSource,
@@ -5315,6 +5368,7 @@ typedef $$RecoverySessionsTableUpdateCompanionBuilder =
       Value<RecoveryMode> mode,
       Value<RecoveryStatus> status,
       Value<int> startHr,
+      Value<int?> startZone,
       Value<int?> hr60,
       Value<int?> hr120,
       Value<HrSourceKind> hrSource,
@@ -5396,6 +5450,11 @@ class $$RecoverySessionsTableFilterComposer
 
   ColumnFilters<int> get startHr => $composableBuilder(
     column: $table.startHr,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get startZone => $composableBuilder(
+    column: $table.startZone,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5488,6 +5547,11 @@ class $$RecoverySessionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get startZone => $composableBuilder(
+    column: $table.startZone,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get hr60 => $composableBuilder(
     column: $table.hr60,
     builder: (column) => ColumnOrderings(column),
@@ -5559,6 +5623,9 @@ class $$RecoverySessionsTableAnnotationComposer
 
   GeneratedColumn<int> get startHr =>
       $composableBuilder(column: $table.startHr, builder: (column) => column);
+
+  GeneratedColumn<int> get startZone =>
+      $composableBuilder(column: $table.startZone, builder: (column) => column);
 
   GeneratedColumn<int> get hr60 =>
       $composableBuilder(column: $table.hr60, builder: (column) => column);
@@ -5632,6 +5699,7 @@ class $$RecoverySessionsTableTableManager
                 Value<RecoveryMode> mode = const Value.absent(),
                 Value<RecoveryStatus> status = const Value.absent(),
                 Value<int> startHr = const Value.absent(),
+                Value<int?> startZone = const Value.absent(),
                 Value<int?> hr60 = const Value.absent(),
                 Value<int?> hr120 = const Value.absent(),
                 Value<HrSourceKind> hrSource = const Value.absent(),
@@ -5646,6 +5714,7 @@ class $$RecoverySessionsTableTableManager
                 mode: mode,
                 status: status,
                 startHr: startHr,
+                startZone: startZone,
                 hr60: hr60,
                 hr120: hr120,
                 hrSource: hrSource,
@@ -5662,6 +5731,7 @@ class $$RecoverySessionsTableTableManager
                 required RecoveryMode mode,
                 required RecoveryStatus status,
                 required int startHr,
+                Value<int?> startZone = const Value.absent(),
                 Value<int?> hr60 = const Value.absent(),
                 Value<int?> hr120 = const Value.absent(),
                 required HrSourceKind hrSource,
@@ -5676,6 +5746,7 @@ class $$RecoverySessionsTableTableManager
                 mode: mode,
                 status: status,
                 startHr: startHr,
+                startZone: startZone,
                 hr60: hr60,
                 hr120: hr120,
                 hrSource: hrSource,

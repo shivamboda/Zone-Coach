@@ -70,6 +70,11 @@ abstract final class VoicePhrases {
     'rec_incomplete':
         'Recovery test incomplete. The heart rate signal dropped out.',
     'rec_cancelled': 'Recovery test cancelled.',
+    'rec_rose':
+        'Recovery test not counted. Your heart rate went up instead of '
+        'down.',
+    'rec_start_after_run':
+        'Recovery check. Stand still or walk easy for two minutes.',
     'rec_see_app': 'Recovery test complete. Check the app for your result.',
   };
   static const maxDrop60 = 90;

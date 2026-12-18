@@ -101,7 +101,10 @@ class HrSamples extends Table {
 
 /// Active = walking/jogging during recovery; passive = standing/sitting.
 /// Never mixed in trends.
-enum RecoveryMode { active, passive }
+/// How the runner recovered. `afterRun` is the automatic check right after
+/// finishing (standing or walking, as they please), kept apart from the
+/// other two so results stay comparable.
+enum RecoveryMode { active, passive, afterRun }
 
 /// `complete` only when every reading had enough valid samples.
 enum RecoveryStatus { complete, incomplete }
@@ -112,6 +115,10 @@ class RecoverySessions extends Table with SyncColumns {
   TextColumn get mode => textEnum<RecoveryMode>()();
   TextColumn get status => textEnum<RecoveryStatus>()();
   IntColumn get startHr => integer()();
+
+  /// Heart-rate zone of [startHr] when the test was taken (v4). Drops are
+  /// only compared between tests that started in the same zone.
+  IntColumn get startZone => integer().nullable()();
 
   /// Null means "not measured" — we never invent a value.
   IntColumn get hr60 => integer().nullable()();

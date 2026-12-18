@@ -8,13 +8,14 @@ abstract final class RecoveryPhrases {
 
   /// [walking]: active recovery means walking (outdoors, treadmill); on an
   /// elliptical or bike it means moving easily on the machine.
-  static Utterance started(RecoveryMode mode, {bool walking = true}) => _f(
-    mode == RecoveryMode.passive
-        ? 'rec_start_passive'
-        : walking
-        ? 'rec_start_active'
-        : 'rec_start_active_easy',
-  );
+  static Utterance started(RecoveryMode mode, {bool walking = true}) =>
+      _f(switch (mode) {
+        RecoveryMode.passive => 'rec_start_passive',
+        RecoveryMode.afterRun => 'rec_start_after_run',
+        RecoveryMode.active =>
+          walking ? 'rec_start_active' : 'rec_start_active_easy',
+      });
+  static Utterance rose() => _f('rec_rose');
   static Utterance noHeartRate() => _f('rec_no_hr');
   static Utterance cancelled() => _f('rec_cancelled');
   static Utterance incomplete() => _f('rec_incomplete');

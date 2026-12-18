@@ -138,14 +138,14 @@ class RecoveryLivePanel extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  recovery.mode == RecoveryMode.passive
-                      ? 'RECOVERY · STAND STILL'
-                      : walking
-                      ? 'RECOVERY · WALK EASILY'
-                      : 'RECOVERY · MOVE EASILY',
-                  style: theme.textTheme.labelMedium?.copyWith(color: muted),
-                ),
+                Text(switch (recovery.mode) {
+                  RecoveryMode.passive => 'RECOVERY · STAND STILL',
+                  RecoveryMode.afterRun => 'RECOVERY CHECK · STAND OR WALK',
+                  RecoveryMode.active =>
+                    walking
+                        ? 'RECOVERY · WALK EASILY'
+                        : 'RECOVERY · MOVE EASILY',
+                }, style: theme.textTheme.labelMedium?.copyWith(color: muted)),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   'From ${recovery.startHr} bpm'

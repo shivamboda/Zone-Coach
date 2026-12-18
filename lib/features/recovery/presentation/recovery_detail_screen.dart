@@ -8,11 +8,19 @@ import '../../../core/design_system/components.dart';
 import '../../../core/design_system/tokens.dart';
 import '../../../core/utils/formatters.dart';
 import '../data/recovery_repository.dart';
+import '../domain/recovery_test.dart';
 import 'recovery_screen.dart' show oneMinColor, twoMinColor;
 
 class _DetailData {
-  const _DetailData(this.session, this.curve, this.best, this.bestCurve);
+  const _DetailData(
+    this.session,
+    this.curve,
+    this.best,
+    this.bestCurve,
+    this.zone,
+  );
   final RecoverySession session;
+  final int? zone;
   final RecoveryCurve curve;
   final RecoverySession? best;
   final RecoveryCurve bestCurve;
@@ -25,9 +33,13 @@ final _detailProvider = FutureProvider.autoDispose.family<_DetailData?, String>(
     if (s == null) return null;
     // Personal best of the same type to compare against.
     final all = await ref.watch(recoverySessionsProvider.future);
+    final zones = (await ref.watch(zoneSettingsProvider.future)).zones;
+    int? zoneOf(RecoverySession o) => o.startZone ?? zones?.zoneOf(o.startHr);
+    // Same type, started in the same zone: like with like.
     final same = all.where(
       (o) =>
           o.mode == s.mode &&
+          zoneOf(o) == zoneOf(s) &&
           o.status == RecoveryStatus.complete &&
           o.id != s.id,
     );
@@ -42,6 +54,7 @@ final _detailProvider = FutureProvider.autoDispose.family<_DetailData?, String>(
       await repo.loadCurve(s),
       best,
       best == null ? const [] : await repo.loadCurve(best),
+      zoneOf(s),
     );
   },
 );
@@ -79,13 +92,20 @@ class _Body extends ConsumerWidget {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final s = data.session;
-    String d(int? v) => v == null ? '—' : '−${s.startHr - v}';
+    String d(int? v) => v == null ? '—' : formatDrop(s.startHr - v);
+    String pct(int? v) =>
+        v == null ? '' : '${dropPercent(s.startHr, s.startHr - v)}% of start';
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
         Text(
           '${Fmt.shortDate(s.startedAt).toUpperCase()} · '
-          '${s.mode == RecoveryMode.passive ? 'PASSIVE' : 'ACTIVE'}',
+          '${switch (s.mode) {
+            RecoveryMode.passive => 'PASSIVE',
+            RecoveryMode.active => 'ACTIVE',
+            RecoveryMode.afterRun => 'AFTER RUN',
+          }}'
+          '${data.zone == null || data.zone == 0 ? '' : ' · FROM ZONE ${data.zone}'}',
           style: theme.textTheme.labelMedium?.copyWith(color: muted),
         ),
         const SizedBox(height: AppSpacing.md),
@@ -104,6 +124,18 @@ class _Body extends ConsumerWidget {
             Expanded(
               child: StatTile(label: '2 min', value: d(s.hr120), unit: 'bpm'),
             ),
+          ],
+        ),
+        Row(
+          children: [
+            const Expanded(child: SizedBox()),
+            for (final v in [s.hr60, s.hr120])
+              Expanded(
+                child: Text(
+                  pct(v),
+                  style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+                ),
+              ),
           ],
         ),
         if (s.status == RecoveryStatus.incomplete) ...[

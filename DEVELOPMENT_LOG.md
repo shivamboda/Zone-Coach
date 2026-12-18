@@ -1,5 +1,11 @@
 # Development Log
 
+## 2026-12-18 — Recovery: percentages and an automatic check
+- Drops shown as % of start too, tests compared by starting zone (D34). Database v4 (`recovery_sessions.start_zone`).
+- Automatic 2-minute recovery check after a hard finish (D35). New clips `rec_start_after_run`, `rec_rose`.
+- Answered: average heart rate is the true mean of every reading, not an estimate. The repeated 147/115 come from repeated sessions (elliptical vs walking).
+- Build 1.0.0+9.
+
 ## 2026-12-16 — Audit fixes
 - **First Start hung on a fresh install** (Android 13+): the notification and location questions were asked at once, Android cancelled one, and the location plugin never answered. Now asked one after the other, location first.
 - **Delete all data** is refused while recording, and closes a finished run left open. "Run not found" has a Done button.

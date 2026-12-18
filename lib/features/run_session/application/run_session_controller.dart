@@ -599,9 +599,24 @@ class RunSessionController {
   void _onHr(HrSample s) {
     final t = _tracker;
     final runId = _runId;
-    if (t == null || runId == null || state.value.phase != RunPhase.running) {
+    if (t == null || runId == null) return;
+    if (_checkingAfterRun) {
+      // Recovery check after Finish: kept with the run's readings (for the
+      // test's chart), but not in the run's totals.
+      t.addHr(s);
+      _recovery?.addSample(s.bpm, s.timestamp);
+      _hrBuffer.add(
+        HrSamplesCompanion.insert(
+          runId: runId,
+          seq: _hrSeq++,
+          timestamp: s.timestamp,
+          bpm: s.bpm,
+          source: s.source,
+        ),
+      );
       return;
     }
+    if (state.value.phase != RunPhase.running) return;
     _hrSource ??= s.source;
     t.addHr(s);
     _hrBuffer.add(
@@ -657,7 +672,13 @@ class RunSessionController {
   /// Called once a second by the timer (and directly by tests).
   void tick() {
     final t = _tracker;
-    if (t == null || !state.value.isActive) return;
+    if (t == null) return;
+    if (_checkingAfterRun) {
+      _advanceRecovery(_clock());
+      _publishFromTracker();
+      return;
+    }
+    if (!state.value.isActive) return;
     final now = _clock();
     t.tick(now);
     _ticks++;
@@ -741,6 +762,7 @@ class RunSessionController {
   void cancelRecovery({bool announce = true}) {
     if (_recovery == null) return;
     _recovery = null;
+    if (_checkingAfterRun) unawaited(_endAfterRunCheck());
     // Back to the run: the clock runs again.
     if (state.value.phase == RunPhase.running) _tracker?.resume(_clock());
     _cue('recovery  cancelled');
@@ -769,10 +791,14 @@ class RunSessionController {
     }
     if (!test.isFinished(now)) return;
     _recovery = null;
-    // The test usually ends the run: stay paused (the clock was held for the
-    // test) so the runner can Finish, or Resume to keep going.
-    _publishFromTracker(phase: RunPhase.paused);
-    _cue('recovery  ${test.status.name}, run paused');
+    if (_checkingAfterRun) {
+      unawaited(_endAfterRunCheck());
+    } else {
+      // The test usually ends the run: stay paused (the clock was held for
+      // the test) so the runner can Finish, or Resume to keep going.
+      _publishFromTracker(phase: RunPhase.paused);
+    }
+    _cue('recovery  ${test.status.name}');
     final complete = test.status == RecoveryStatus.complete;
     unawaited(
       _recorder
@@ -782,6 +808,7 @@ class RunSessionController {
             mode: test.mode,
             status: test.status,
             startHr: test.startHr!,
+            startZone: _zones?.zoneOf(test.startHr!),
             hr60: test.hr60,
             hr120: test.hr120,
             source: _hrSource ?? HrSourceKind.ble,
@@ -792,6 +819,8 @@ class RunSessionController {
       Announcement.of(
         complete
             ? RecoveryPhrases.result(test.drop60!, test.drop120!)
+            : test.rose
+            ? RecoveryPhrases.rose()
             : RecoveryPhrases.incomplete(),
         priority: AnnouncementPriority.high,
       ),
@@ -910,7 +939,8 @@ class RunSessionController {
     if (state.value.phase == RunPhase.running) t.tick(now);
     // A recovery test cut short by finishing the run isn't saved.
     cancelRecovery(announce: false);
-    await _teardownStreams();
+    final check = await _afterRunCheck(t, now);
+    if (check == null) await _teardownStreams();
     await _save();
     await _recorder.complete(runId, now);
     // Group the run with earlier runs on the same course (for GhostLap).
@@ -935,14 +965,70 @@ class RunSessionController {
         priority: AnnouncementPriority.high,
       ),
     );
+    if (check != null) {
+      // Heart rate keeps coming in; the run's totals are already final.
+      t.pause(now);
+      _checkingAfterRun = true;
+      _recovery = check;
+      _saidOneMinute = false;
+      _cue('recovery  check after finishing');
+      announcer.add(
+        Announcement.of(
+          RecoveryPhrases.started(RecoveryMode.afterRun),
+          priority: AnnouncementPriority.high,
+        ),
+      );
+      _publishFromTracker();
+    }
     _log.info('Run $runId finished: ${t.distanceM.round()} m');
     return runId;
+  }
+
+  /// True from Finish until the after-run recovery check ends.
+  bool _checkingAfterRun = false;
+
+  /// The recovery check to run after finishing, or null: only after a real
+  /// effort (heart rate in zone 3 or above), with a live sensor, and if the
+  /// runner hasn't turned it off.
+  Future<RecoveryTest?> _afterRunCheck(RunTracker t, DateTime now) async {
+    final zones = _zones;
+    if (_hr == null || zones == null || t.isHrStale(now)) return null;
+    if (t.movingTime < afterRunMinMoving) return null;
+    if (!await _settings.getRecoveryAfterRun()) return null;
+    final test = RecoveryTest(
+      startedAt: now,
+      mode: RecoveryMode.afterRun,
+      recentSamples: List.of(_recentHr),
+    );
+    if (!test.canStart || zones.zoneOf(test.startHr!) < 3) return null;
+    return test;
+  }
+
+  /// Sessions shorter than this get no recovery check.
+  static const afterRunMinMoving = Duration(minutes: 3);
+
+  Future<void> _endAfterRunCheck() async {
+    if (!_checkingAfterRun) return;
+    _checkingAfterRun = false;
+    await _teardownStreams();
+    final runId = _runId;
+    final hr = List.of(_hrBuffer);
+    _hrBuffer.clear();
+    if (runId != null && hr.isNotEmpty) {
+      try {
+        await _recorder.appendHr(hr);
+      } catch (e, st) {
+        _log.severe('Saving recovery check readings failed', e, st);
+      }
+    }
+    _publishFromTracker();
   }
 
   /// Deletes the run just finished (from the summary screen).
   Future<void> discardFinished() async {
     final runId = _runId;
     if (runId == null || state.value.phase != RunPhase.finished) return;
+    cancelRecovery(announce: false);
     await _recorder.delete(runId);
     reset();
   }
@@ -950,6 +1036,8 @@ class RunSessionController {
   /// Back to idle, ready for the next run.
   void reset() {
     if (state.value.isActive) return;
+    // Leaving the summary before the check is done: it's cancelled.
+    if (_checkingAfterRun) cancelRecovery();
     _tracker = null;
     state.value = const LiveRunState();
   }

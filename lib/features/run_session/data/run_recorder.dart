@@ -99,6 +99,10 @@ class RunRecorder {
     )..where((r) => r.id.equals(runId))).write(aggregate.toCompanion());
   });
 
+  /// Heart-rate readings taken after the run's totals were final.
+  Future<void> appendHr(List<HrSamplesCompanion> hr) =>
+      _db.batch((b) => b.insertAll(_db.hrSamples, hr));
+
   Future<void> complete(String runId, DateTime endedAt) =>
       (_db.update(_db.runs)..where((r) => r.id.equals(runId))).write(
         RunsCompanion(
@@ -134,6 +138,7 @@ class RunRecorder {
     required RecoveryMode mode,
     required RecoveryStatus status,
     required int startHr,
+    int? startZone,
     required int? hr60,
     required int? hr120,
     required HrSourceKind source,
@@ -146,6 +151,7 @@ class RunRecorder {
           mode: mode,
           status: status,
           startHr: startHr,
+          startZone: Value(startZone),
           hr60: Value(hr60),
           hr120: Value(hr120),
           hrSource: source,
@@ -207,6 +213,9 @@ class RunRecorder {
               ..orderBy([(h) => OrderingTerm.asc(h.seq)]))
             .get();
     final accepted = points.where((p) => p.accepted).toList();
+    // Readings taken after Finish (the recovery check) aren't part of it.
+    final end = run.endedAt;
+    if (end != null) hr.removeWhere((h) => h.timestamp.isAfter(end));
     return RunDetails(
       run: run,
       splits: computeSplits([

@@ -29,6 +29,8 @@
   "rec_complete": "Recovery test complete.",
   "rec_incomplete": "Recovery test incomplete. The heart rate signal dropped out.",
   "rec_cancelled": "Recovery test cancelled.",
+  "rec_rose": "Recovery test not counted. Your heart rate went up instead of down.",
+  "rec_start_after_run": "Recovery check. Stand still or walk easy for two minutes.",
   "rec_see_app": "Recovery test complete. Check the app for your result.",
   "ghost_level": "Level with your ghost.",
   "ghost_pick_up": "Pick it up!",

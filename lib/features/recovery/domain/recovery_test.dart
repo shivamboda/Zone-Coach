@@ -81,13 +81,26 @@ class RecoveryTest {
   int? get drop120 =>
       startHr == null || hr120 == null ? null : startHr! - hr120!;
 
-  RecoveryStatus get status => hr60 != null && hr120 != null
+  /// Heart rate went up instead of down (kept moving hard, or a bad
+  /// reading at the start). Not a recovery, so not counted.
+  bool get rose =>
+      (drop60 != null && drop60! < 0) || (drop120 != null && drop120! < 0);
+
+  RecoveryStatus get status => hr60 != null && hr120 != null && !rose
       ? RecoveryStatus.complete
       : RecoveryStatus.incomplete;
 
   /// Latest reading (for the live display), or null.
   int? get latestBpm => _samples.isEmpty ? null : _samples.last.$2;
 }
+
+/// A drop as a share of the starting heart rate: 41 from 151 is 27 %.
+/// Makes tests from different efforts easier to compare.
+int dropPercent(int startHr, int drop) =>
+    startHr <= 0 ? 0 : (drop * 100 / startHr).round();
+
+/// "−41", or "+5" if heart rate went up.
+String formatDrop(int drop) => drop >= 0 ? '−$drop' : '+${-drop}';
 
 /// Summary statistics for the Recovery tab.
 class RecoveryStats {

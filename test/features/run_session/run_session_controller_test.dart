@@ -528,6 +528,86 @@ void main() {
     expect(c.state.value.currentZone, 5);
   });
 
+  group('Recovery check after finishing', () {
+    /// A 5-minute effort at [bpm], then Finish. Returns the run id.
+    Future<String?> runThenFinish(int bpm) async {
+      await settings.setAge(30); // max 187: zone 3 from 131, zone 4 from 150
+      c = build();
+      await c.start();
+      for (var i = 1; i <= 300; i++) {
+        await second(i, bpm: bpm);
+      }
+      return c.stop();
+    }
+
+    /// Heart rate falling by [perSecond] after Finish, for [seconds].
+    Future<void> recover(int from, double perSecond, int seconds) async {
+      for (var i = 1; i <= seconds; i++) {
+        now = t0.add(Duration(seconds: 300 + i));
+        hr.emit((from - i * perSecond).round(), now);
+        await pumpEventQueue();
+        c.tick();
+      }
+      await pumpEventQueue(times: 20);
+    }
+
+    test('runs by itself after a hard finish and is saved', () async {
+      final runId = await runThenFinish(165);
+      expect(c.state.value.phase, RunPhase.finished);
+      expect(c.state.value.recovery?.mode, RecoveryMode.afterRun);
+      await recover(165, 0.4, 130);
+      expect(c.state.value.recovery, isNull);
+      final saved = await db.select(db.recoverySessions).getSingle();
+      expect(saved.mode, RecoveryMode.afterRun);
+      expect(saved.status, RecoveryStatus.complete);
+      expect(saved.runId, runId);
+      expect(saved.startHr, 165);
+      expect(saved.startZone, 4);
+      expect(saved.hr60, 141); // 165 - 60 × 0.4
+      final clips = voice.clipsPlayed.expand((k) => k);
+      expect(clips, contains('rec_start_after_run'));
+      expect(clips, contains('rec_complete'));
+      // The run's own numbers are untouched by the check.
+      final run = await (db.select(
+        db.runs,
+      )..where((r) => r.id.equals(runId!))).getSingle();
+      expect(run.avgHr, 165);
+      final details = await RunRecorder(db).loadDetails(runId!);
+      expect(details!.hrSamples.every((h) => h.$2 == 165), isTrue);
+      // …but the check's readings are kept for its chart.
+      // 300 from the run + 123 s of check (it stops listening at 2:03).
+      expect(await db.select(db.hrSamples).get(), hasLength(423));
+    });
+
+    test('not after an easy run (below zone 3)', () async {
+      await runThenFinish(120);
+      expect(c.state.value.recovery, isNull);
+    });
+
+    test('not when turned off in Settings', () async {
+      await settings.setRecoveryAfterRun(false);
+      await runThenFinish(165);
+      expect(c.state.value.recovery, isNull);
+    });
+
+    test('pressing Done cancels it, and nothing is saved', () async {
+      await runThenFinish(165);
+      await recover(165, 0.4, 30);
+      c.reset();
+      await recover(153, 0.4, 100);
+      expect(c.state.value.phase, RunPhase.idle);
+      expect(await db.select(db.recoverySessions).get(), isEmpty);
+    });
+
+    test('heart rate going up is not counted', () async {
+      await runThenFinish(165);
+      await recover(165, -0.1, 130);
+      final saved = await db.select(db.recoverySessions).getSingle();
+      expect(saved.status, RecoveryStatus.incomplete);
+      expect(voice.clipsPlayed.expand((k) => k), contains('rec_rose'));
+    });
+  });
+
   test('Recovery test: start, 1-minute call-out, result saved', () async {
     c = build();
     await c.start();

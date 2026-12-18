@@ -3,6 +3,13 @@ import 'package:zone_coach/core/database/tables.dart';
 import 'package:zone_coach/features/recovery/domain/recovery_test.dart';
 
 void main() {
+  test('drops as a share of the starting heart rate', () {
+    expect(dropPercent(151, 41), 27);
+    expect(dropPercent(180, 41), 23);
+    expect(formatDrop(41), '−41');
+    expect(formatDrop(-5), '+5');
+  });
+
   final t0 = DateTime(2026, 12, 1, 18, 40);
   Duration s(int n) => Duration(seconds: n);
 

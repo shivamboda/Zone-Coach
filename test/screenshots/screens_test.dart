@@ -171,9 +171,10 @@ Future<void> _seed(AppDatabase db) async {
             startedAt: _now.subtract(Duration(days: 30 - i * 4)),
             mode: RecoveryMode.passive,
             status: RecoveryStatus.complete,
-            startHr: 178,
-            hr60: Value(178 - drops[i].$1),
-            hr120: Value(178 - drops[i].$2),
+            // Two starting zones, so the zone filter shows.
+            startHr: i.isOdd ? 178 : 158,
+            hr60: Value((i.isOdd ? 178 : 158) - drops[i].$1),
+            hr120: Value((i.isOdd ? 178 : 158) - drops[i].$2),
             hrSource: HrSourceKind.ble,
           ),
         );

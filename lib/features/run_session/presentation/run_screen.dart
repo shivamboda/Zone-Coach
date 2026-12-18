@@ -7,6 +7,8 @@ import 'live_run_view.dart';
 import 'pre_run_view.dart';
 import 'run_summary_view.dart';
 import 'share/share_run_screen.dart';
+import '../../../core/design_system/tokens.dart';
+import '../../recovery/presentation/recovery_live_panel.dart';
 
 /// The Run tab: shows set-up, the live run, or the summary depending on
 /// where the run session is.
@@ -30,11 +32,31 @@ class RunScreen extends ConsumerWidget {
             title: const Text('Run saved'),
             actions: [ShareRunButton(runId: s.runId!)],
           ),
-          body: RunSummaryView(
-            runId: s.runId!,
-            justFinished: true,
-            onDone: controller.reset,
-            onDeleted: controller.reset,
+          body: Column(
+            children: [
+              // The recovery check right after finishing.
+              if (s.recovery != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.sm,
+                    AppSpacing.md,
+                    0,
+                  ),
+                  child: RecoveryLivePanel(
+                    recovery: s.recovery!,
+                    onCancel: controller.cancelRecovery,
+                  ),
+                ),
+              Expanded(
+                child: RunSummaryView(
+                  runId: s.runId!,
+                  justFinished: true,
+                  onDone: controller.reset,
+                  onDeleted: controller.reset,
+                ),
+              ),
+            ],
           ),
         ),
       },

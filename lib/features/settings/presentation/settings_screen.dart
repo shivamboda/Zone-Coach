@@ -20,6 +20,7 @@ class SettingsScreen extends ConsumerWidget {
     final sensor = ref.watch(savedSensorProvider).value;
     final voiceOn = ref.watch(voiceEnabledProvider).value ?? true;
     final autoPause = ref.watch(autoPauseProvider).value ?? false;
+    final afterRun = ref.watch(recoveryAfterRunProvider).value ?? true;
     final zones = ref.watch(zoneSettingsProvider).value?.zones;
     final ghost =
         ref.watch(ghostSettingsProvider).value ?? const GhostSettings();
@@ -55,6 +56,14 @@ class SettingsScreen extends ConsumerWidget {
                 trailing: Switch(
                   value: autoPause,
                   onChanged: repo.setAutoPause,
+                ),
+              ),
+              _Row(
+                icon: Icons.monitor_heart_outlined,
+                title: 'Recovery check after runs',
+                trailing: Switch(
+                  value: afterRun,
+                  onChanged: repo.setRecoveryAfterRun,
                 ),
               ),
             ],
