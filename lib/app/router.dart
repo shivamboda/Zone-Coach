@@ -112,6 +112,11 @@ class _TabShell extends ConsumerWidget {
           onSelected: (i) =>
               shell.goBranch(i, initialLocation: i == shell.currentIndex),
           liveIndex: 2,
+          // From the start of a run until Done or Delete.
+          immersed:
+              s.phase == RunPhase.running ||
+              s.phase == RunPhase.paused ||
+              s.phase == RunPhase.finished,
           // Pulse speed in steps of 5 bpm, so it doesn't restart every
           // second.
           live: s.isActive

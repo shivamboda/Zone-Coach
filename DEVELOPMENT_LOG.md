@@ -7,6 +7,7 @@
 - Outdoor checks note if the runner walked (GPS, D37). Database v5. Build 1.0.0+11.
 - Recovery screen redrawn without sentences (D38). Build 1.0.0+12.
 - New animated bottom bar with live-run pulse (D39). Build 1.0.0+13.
+- Bubble drops into the bar during a run (D40). Build 1.0.0+14.
 
 ## 2026-12-18 — Recovery: percentages and an automatic check
 - Drops shown as % of start too, tests compared by starting zone (D34). Database v4 (`recovery_sessions.start_zone`).

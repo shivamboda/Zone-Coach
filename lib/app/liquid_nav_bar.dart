@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
@@ -34,6 +35,7 @@ class LiquidNavBar extends StatefulWidget {
     required this.onSelected,
     this.liveIndex,
     this.live,
+    this.immersed = false,
     super.key,
   });
 
@@ -44,6 +46,10 @@ class LiquidNavBar extends StatefulWidget {
   /// The tab that pulses while [live] is set (the Run tab).
   final int? liveIndex;
   final LiveBeat? live;
+
+  /// The bubble drops into the bar like a drop into a puddle and stays
+  /// under until this is false again (during a run, it's a distraction).
+  final bool immersed;
 
   /// Bar height, without the bubble that rises above it.
   static const barHeight = 64.0;
@@ -73,6 +79,13 @@ class _LiquidNavBarState extends State<LiquidNavBar>
     value: 1,
   );
 
+  /// 0: bubble up. 1: dropped into the bar.
+  late final AnimationController _sink = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 950),
+    value: widget.immersed ? 1 : 0,
+  );
+
   static const _spring = SpringDescription(
     mass: 1,
     stiffness: 420,
@@ -82,6 +95,15 @@ class _LiquidNavBarState extends State<LiquidNavBar>
   @override
   void didUpdateWidget(LiquidNavBar old) {
     super.didUpdateWidget(old);
+    if (old.immersed != widget.immersed) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _sink.value = widget.immersed ? 1 : 0;
+      } else if (widget.immersed) {
+        _sink.forward();
+      } else {
+        _sink.reverse();
+      }
+    }
     if (old.selectedIndex == widget.selectedIndex) return;
     final target = widget.selectedIndex.toDouble();
     if (MediaQuery.disableAnimationsOf(context)) {
@@ -98,6 +120,7 @@ class _LiquidNavBarState extends State<LiquidNavBar>
   void dispose() {
     _pos.dispose();
     _hop.dispose();
+    _sink.dispose();
     super.dispose();
   }
 
@@ -130,7 +153,7 @@ class _LiquidNavBarState extends State<LiquidNavBar>
           builder: (context, c) {
             final slot = c.maxWidth / n;
             return AnimatedBuilder(
-              animation: Listenable.merge([_pos, _hop]),
+              animation: Listenable.merge([_pos, _hop, _sink]),
               builder: (context, _) {
                 final pos = _pos.value;
                 final hop = _hop.value;
@@ -142,6 +165,21 @@ class _LiquidNavBarState extends State<LiquidNavBar>
                     : 1.08 - 0.08 * Curves.easeOut.transform((hop - 0.6) / 0.4);
                 final dip = 5 * math.sin(math.pi * hop);
                 final cx = slot * (pos + 0.5);
+                // The drop: falls into the notch and splats (0–0.45),
+                // vanishes into the surface (0.4–0.55), the notch fills
+                // in, and ripples run out along the bar. Reversed, it
+                // all plays backwards: ripples gather, the drop rises.
+                final sink = _sink.value;
+                final fall = Curves.easeIn.transform(
+                  (sink / 0.4).clamp(0.0, 1.0),
+                );
+                // Gone at the surface, as the first ripple starts.
+                final gone = ((sink - 0.3) / 0.12).clamp(0.0, 1.0);
+                final fill = Curves.easeInOut.transform(
+                  ((sink - 0.3) / 0.4).clamp(0.0, 1.0),
+                );
+                double ripple(double from) =>
+                    ((sink - from) / (1 - from)).clamp(0.0, 1.0);
                 return Stack(
                   clipBehavior: Clip.none,
                   children: [
@@ -151,7 +189,12 @@ class _LiquidNavBarState extends State<LiquidNavBar>
                           cx: cx,
                           top: LiquidNavBar.rise,
                           // The notch thins mid-move, like liquid.
-                          depth: 27 * (1 - 0.3 * math.sin(math.pi * hop)),
+                          depth:
+                              27 *
+                              (1 - 0.3 * math.sin(math.pi * hop)) *
+                              (1 - fill),
+                          ripples: [ripple(0.38), ripple(0.52)],
+                          rippleColor: accent,
                           fill: bar,
                           hairline: (isDark ? Colors.white : AppColors.ink)
                               .withValues(alpha: isDark ? 0.07 : 0.08),
@@ -176,7 +219,13 @@ class _LiquidNavBarState extends State<LiquidNavBar>
                                 item: widget.items[i],
                                 selected: i == widget.selectedIndex,
                                 // 0 under the bubble, 1 away from it.
-                                away: (pos - i).abs().clamp(0.0, 1.0),
+                                away:
+                                    (pos - i).abs().clamp(0.0, 1.0) +
+                                    (1 - (pos - i).abs().clamp(0.0, 1.0)) *
+                                        fill,
+                                // With the bubble under, the tab shows
+                                // itself in the accent colour instead.
+                                sunk: i == widget.selectedIndex ? fill : 0,
                                 muted: muted,
                                 labelColor: theme.colorScheme.onSurface,
                                 live: i == widget.liveIndex
@@ -196,40 +245,55 @@ class _LiquidNavBarState extends State<LiquidNavBar>
                           LiquidNavBar.rise -
                           LiquidNavBar._bubble / 2 -
                           6 -
-                          dip,
+                          dip +
+                          fall * 12,
                       child: IgnorePointer(
-                        child: Transform.scale(
-                          scale: scale,
-                          child: Container(
-                            width: LiquidNavBar._bubble,
-                            height: LiquidNavBar._bubble,
-                            decoration: BoxDecoration(
-                              color: accent,
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: (isDark ? accent : Colors.black)
-                                      .withValues(alpha: isDark ? 0.35 : 0.2),
-                                  blurRadius: 16,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
+                        child: Opacity(
+                          key: const ValueKey('nav_bubble'),
+                          opacity: 1 - gone,
+                          child: Transform(
+                            alignment: Alignment.bottomCenter,
+                            transform: Matrix4.diagonal3Values(
+                              scale * (1 + 0.35 * fall + 0.4 * gone),
+                              scale * (1 - 0.45 * fall) * (1 - 0.9 * gone),
+                              1,
                             ),
-                            child: AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 220),
-                              switchInCurve: Curves.easeOutBack,
-                              transitionBuilder: (child, a) => FadeTransition(
-                                opacity: a,
-                                child: ScaleTransition(
-                                  scale: Tween(begin: 0.5, end: 1.0).animate(a),
-                                  child: child,
-                                ),
+                            child: Container(
+                              width: LiquidNavBar._bubble,
+                              height: LiquidNavBar._bubble,
+                              decoration: BoxDecoration(
+                                color: accent,
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: (isDark ? accent : Colors.black)
+                                        .withValues(alpha: isDark ? 0.35 : 0.2),
+                                    blurRadius: 16,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
                               ),
-                              child: Icon(
-                                widget.items[widget.selectedIndex].selectedIcon,
-                                key: ValueKey(widget.selectedIndex),
-                                color: onAccent,
-                                size: 26,
+                              child: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 220),
+                                switchInCurve: Curves.easeOutBack,
+                                transitionBuilder: (child, a) => FadeTransition(
+                                  opacity: a,
+                                  child: ScaleTransition(
+                                    scale: Tween(
+                                      begin: 0.5,
+                                      end: 1.0,
+                                    ).animate(a),
+                                    child: child,
+                                  ),
+                                ),
+                                child: Icon(
+                                  widget
+                                      .items[widget.selectedIndex]
+                                      .selectedIcon,
+                                  key: ValueKey(widget.selectedIndex),
+                                  color: onAccent,
+                                  size: 26,
+                                ),
                               ),
                             ),
                           ),
@@ -257,8 +321,12 @@ class _Tab extends StatelessWidget {
     required this.accent,
     required this.onTap,
     this.live,
+    this.sunk = 0,
     super.key,
   });
+
+  /// 0–1: the bubble has dropped into the bar; the tab shows itself.
+  final double sunk;
 
   final NavItem item;
   final bool selected;
@@ -292,10 +360,30 @@ class _Tab extends StatelessWidget {
               child: Transform.translate(
                 offset: Offset(0, -2 + 8 * near),
                 child: live == null
-                    ? Icon(item.icon, color: muted, size: 24)
+                    ? Icon(
+                        sunk > 0.5 ? item.selectedIcon : item.icon,
+                        color: Color.lerp(muted, accent, sunk),
+                        size: 24,
+                      )
                     : _LivePulse(beat: live!, color: accent, icon: item.icon),
               ),
             ),
+            // With the bubble under: a small dot marks the open tab.
+            if (sunk > 0)
+              Positioned(
+                bottom: 12,
+                child: Opacity(
+                  opacity: sunk,
+                  child: Container(
+                    width: 5,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: accent,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              ),
             // The name under the bubble.
             Positioned(
               bottom: 8,
@@ -430,7 +518,13 @@ class _BarPainter extends CustomPainter {
     required this.fill,
     required this.hairline,
     required this.shadow,
+    this.ripples = const [],
+    this.rippleColor = Colors.transparent,
   });
+
+  /// 0–1 progress of each ripple running out from [cx].
+  final List<double> ripples;
+  final Color rippleColor;
 
   final double cx;
   final double top;
@@ -480,9 +574,29 @@ class _BarPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1,
     );
+    // Rings spreading on the surface where the drop went in.
+    for (final r in ripples) {
+      if (r <= 0 || r >= 1) continue;
+      final e = Curves.easeOut.transform(r);
+      final rx = 10 + 120 * e;
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(cx, top + 3),
+          width: rx * 2,
+          height: rx * 0.32,
+        ),
+        Paint()
+          ..color = rippleColor.withValues(alpha: 0.75 * math.pow(1 - r, 1.6))
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5 * (1 - r) + 0.5,
+      );
+    }
   }
 
   @override
   bool shouldRepaint(_BarPainter o) =>
-      o.cx != cx || o.depth != depth || o.fill != fill;
+      o.cx != cx ||
+      o.depth != depth ||
+      o.fill != fill ||
+      !listEquals(o.ripples, ripples);
 }
