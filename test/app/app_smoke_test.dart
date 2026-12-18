@@ -220,7 +220,7 @@ void main() {
 
     await tester.tap(find.text('Recovery'));
     await tester.pumpAndSettle();
-    expect(find.text('No recovery checks yet'), findsOneWidget);
+    expect(find.text('Finish a Z3+ run, then stand still 2 min'), findsOneWidget);
 
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();

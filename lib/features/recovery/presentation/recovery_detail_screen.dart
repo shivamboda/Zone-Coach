@@ -9,7 +9,7 @@ import '../../../core/design_system/components.dart';
 import '../../../core/design_system/tokens.dart';
 import '../../../core/utils/formatters.dart';
 import '../data/recovery_repository.dart';
-import '../domain/recovery_test.dart';
+import 'recovery_check_card.dart';
 import 'recovery_screen.dart' show oneMinColor, twoMinColor;
 
 class _DetailData {
@@ -69,7 +69,7 @@ class RecoveryDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final data = ref.watch(_detailProvider(id));
     return Scaffold(
-      appBar: AppBar(title: const Text('Recovery check')),
+      appBar: AppBar(title: const Text('Check')),
       body: data.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => ErrorState(message: '$e'),
@@ -94,65 +94,27 @@ class _Body extends ConsumerWidget {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final s = data.session;
-    String d(int? v) => v == null ? '—' : formatDrop(s.startHr - v);
-    String pct(int? v) =>
-        v == null ? '' : '${dropPercent(s.startHr, s.startHr - v)}% of start';
+    final all = ref.watch(recoverySessionsProvider).value ?? const [];
+    final zones = ref.watch(zoneSettingsProvider).value?.zones;
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
-        Text(
-          '${Fmt.shortDate(s.startedAt).toUpperCase()} · '
-          '${switch (s.mode) {
+        RecoveryHero(
+          session: s,
+          zone: data.zone ?? 0,
+          usual: usualDrop(comparableBefore(s, all, zones)),
+          label: switch (s.mode) {
             RecoveryMode.passive => 'STANDING TEST',
             RecoveryMode.active => 'WALKING TEST',
-            RecoveryMode.afterRun => s.walked == true ? 'CHECK · WALKED' : 'CHECK AFTER RUN',
-          }}'
-          '${data.zone == null || data.zone == 0 ? '' : ' · FROM ZONE ${data.zone}'}',
-          style: theme.textTheme.labelMedium?.copyWith(color: muted),
+            RecoveryMode.afterRun => 'CHECK',
+          },
         ),
-        const SizedBox(height: AppSpacing.md),
-        Row(
-          children: [
-            Expanded(
-              child: StatTile(
-                label: 'Start',
-                value: '${s.startHr}',
-                unit: 'bpm',
-              ),
-            ),
-            Expanded(
-              child: StatTile(label: '1 min', value: d(s.hr60), unit: 'bpm'),
-            ),
-            Expanded(
-              child: StatTile(label: '2 min', value: d(s.hr120), unit: 'bpm'),
-            ),
-          ],
-        ),
-        Row(
-          children: [
-            const Expanded(child: SizedBox()),
-            for (final v in [s.hr60, s.hr120])
-              Expanded(
-                child: Text(
-                  pct(v),
-                  style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-                ),
-              ),
-          ],
-        ),
-        if (s.status == RecoveryStatus.incomplete) ...[
-          const SizedBox(height: AppSpacing.sm),
-          const StatusBadge(
-            label: 'INCOMPLETE · NOT IN TRENDS',
-            color: AppColors.warning,
-          ),
-        ],
         const SizedBox(height: AppSpacing.md),
         SectionCard(
-          title: 'Heart rate during the test',
+          title: 'Heart rate',
           child: data.curve.isEmpty
               ? Text(
-                  'No heart-rate readings stored for this test.',
+                  'No readings saved',
                   style: theme.textTheme.bodyMedium?.copyWith(color: muted),
                 )
               : _CurveChart(
@@ -175,7 +137,7 @@ class _Body extends ConsumerWidget {
         TextButton(
           style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
           onPressed: () => _delete(context, ref),
-          child: const Text('Delete this test'),
+          child: const Text('Delete'),
         ),
       ],
     );
@@ -185,8 +147,8 @@ class _Body extends ConsumerWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete this test?'),
-        content: const Text('It will be removed from your trends.'),
+        title: const Text('Delete this check?'),
+        content: const Text("It can't be undone."),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -272,8 +234,8 @@ class _CurveChart extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
-          'Dashed lines mark 1 and 2 minutes.'
-          '${compareLabel == null ? '' : ' Grey dashed curve: your $compareLabel.'}',
+          'Marks at 1 and 2 min'
+          '${compareLabel == null ? '' : ' · grey: $compareLabel'}',
           style: theme.textTheme.bodySmall?.copyWith(color: muted),
         ),
       ],
