@@ -9,6 +9,7 @@
 - New animated bottom bar with live-run pulse (D39). Build 1.0.0+13.
 - Bubble drops into the bar during a run (D40). Build 1.0.0+14.
 - During a run: no dot on the Run icon; a top-edge line marks the open tab, thin pulse ring. Build 1.0.0+15.
+- Start button grows into the run screen (D41). Build 1.0.0+16.
 
 ## 2026-12-18 — Recovery: percentages and an automatic check
 - Drops shown as % of start too, tests compared by starting zone (D34). Database v4 (`recovery_sessions.start_zone`).

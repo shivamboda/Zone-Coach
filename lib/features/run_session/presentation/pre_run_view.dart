@@ -16,9 +16,12 @@ import 'widgets/unfinished_run_banner.dart';
 import '../../zone_coach/presentation/zones_screen.dart' show zoneSummary;
 
 class PreRunView extends ConsumerWidget {
-  const PreRunView({required this.starting, super.key});
+  const PreRunView({required this.starting, this.startKey, super.key});
 
   final bool starting;
+
+  /// On the Start button, so the run screen can grow out of it.
+  final Key? startKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -88,6 +91,7 @@ class PreRunView extends ConsumerWidget {
         const SizedBox(height: AppSpacing.lg),
         Center(
           child: StartButton(
+            key: startKey,
             busy: starting,
             onPressed: () => _start(context, ref),
           ),

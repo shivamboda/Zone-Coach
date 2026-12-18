@@ -11,64 +11,228 @@ import '../../../core/design_system/tokens.dart';
 import '../../recovery/presentation/recovery_live_panel.dart';
 
 /// The Run tab: shows set-up, the live run, or the summary depending on
-/// where the run session is.
-class RunScreen extends ConsumerWidget {
+/// where the run session is. Starting a run, the Start button grows into
+/// the live screen.
+class RunScreen extends ConsumerStatefulWidget {
   const RunScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<RunScreen> createState() => _RunScreenState();
+}
+
+class _RunScreenState extends ConsumerState<RunScreen>
+    with SingleTickerProviderStateMixin {
+  final _startKey = GlobalKey();
+
+  /// Centre of the Start button, in this screen's coordinates.
+  Offset? _from;
+  RunPhase? _last;
+
+  /// 0 → 1: the circle grows and fades into the run screen. 1 = done.
+  late final AnimationController _reveal = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 750),
+    value: 1,
+  );
+
+  @override
+  void dispose() {
+    _reveal.dispose();
+    super.dispose();
+  }
+
+  void _rememberStart() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final button = _startKey.currentContext?.findRenderObject();
+      final me = context.findRenderObject();
+      if (button is RenderBox && me is RenderBox && button.attached) {
+        _from = me.globalToLocal(
+          button.localToGlobal(button.size.center(Offset.zero)),
+        );
+      }
+    });
+  }
+
+  void _onPhase(RunPhase phase) {
+    final last = _last;
+    _last = phase;
+    if (phase == RunPhase.running &&
+        (last == RunPhase.starting || last == RunPhase.idle) &&
+        _from != null &&
+        !MediaQuery.disableAnimationsOf(context)) {
+      _reveal.forward(from: 0);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final controller = ref.watch(runSessionProvider);
     return ValueListenableBuilder<LiveRunState>(
       valueListenable: controller.state,
-      builder: (context, s, _) => switch (s.phase) {
-        RunPhase.idle || RunPhase.starting => Scaffold(
-          appBar: AppBar(title: const Text('Run')),
-          body: PreRunView(starting: s.phase == RunPhase.starting),
-        ),
-        RunPhase.running ||
-        RunPhase.paused => Scaffold(body: LiveRunView(controller: controller)),
-        RunPhase.finished => Scaffold(
-          appBar: AppBar(
-            title: const Text('Run saved'),
-            actions: [ShareRunButton(runId: s.runId!)],
+      builder: (context, s, _) {
+        _onPhase(s.phase);
+        return switch (s.phase) {
+          RunPhase.idle || RunPhase.starting => _preRun(s),
+          RunPhase.running || RunPhase.paused => _GrowFrom(
+            animation: _reveal,
+            from: _from,
+            child: Scaffold(body: LiveRunView(controller: controller)),
           ),
-          body: Column(
-            children: [
-              // The recovery check right after finishing.
-              if (s.recovery != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    AppSpacing.sm,
-                    AppSpacing.md,
-                    0,
-                  ),
-                  child: RecoveryLivePanel(
-                    recovery: s.recovery!,
-                    onCancel: () => _skipCheck(context, controller),
-                  ),
-                ),
-              Expanded(
-                child: RunSummaryView(
-                  runId: s.runId!,
-                  justFinished: true,
-                  // Done mid-check asks first: a tired runner taps it
-                  // without thinking.
-                  onDone: () async {
-                    if (controller.state.value.recovery == null ||
-                        await _skipCheck(context, controller)) {
-                      controller.reset();
-                    }
-                  },
-                  onDeleted: controller.reset,
-                ),
-              ),
-            ],
-          ),
-        ),
+          RunPhase.finished => _summary(context, s, controller),
+        };
       },
     );
   }
+
+  Widget _preRun(LiveRunState s) {
+    _rememberStart();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Run')),
+      body: PreRunView(
+        starting: s.phase == RunPhase.starting,
+        startKey: _startKey,
+      ),
+    );
+  }
+
+  Widget _summary(
+    BuildContext context,
+    LiveRunState s,
+    RunSessionController controller,
+  ) => Scaffold(
+    appBar: AppBar(
+      title: const Text('Run saved'),
+      actions: [ShareRunButton(runId: s.runId!)],
+    ),
+    body: Column(
+      children: [
+        // The recovery check right after finishing.
+        if (s.recovery != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              0,
+            ),
+            child: RecoveryLivePanel(
+              recovery: s.recovery!,
+              onCancel: () => _skipCheck(context, controller),
+            ),
+          ),
+        Expanded(
+          child: RunSummaryView(
+            runId: s.runId!,
+            justFinished: true,
+            // Done mid-check asks first: a tired runner taps it without
+            // thinking.
+            onDone: () async {
+              if (controller.state.value.recovery == null ||
+                  await _skipCheck(context, controller)) {
+                controller.reset();
+              }
+            },
+            onDeleted: controller.reset,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// The Start button's circle growing to fill the screen while its colour
+/// turns from volt to the page colour, then the run screen fading in.
+class _GrowFrom extends StatelessWidget {
+  const _GrowFrom({
+    required this.animation,
+    required this.from,
+    required this.child,
+  });
+
+  final Animation<double> animation;
+  final Offset? from;
+  final Widget child;
+
+  /// The Start button's radius.
+  static const _startRadius = 84.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final page = Theme.of(context).scaffoldBackgroundColor;
+    return AnimatedBuilder(
+      animation: animation,
+      child: child,
+      builder: (context, child) {
+        final t = animation.value;
+        if (t >= 1 || from == null) return child!;
+        final grow = Curves.easeInOutCubic.transform((t / 0.7).clamp(0, 1));
+        final tint = Curves.easeInOut.transform(
+          ((t - 0.1) / 0.6).clamp(0.0, 1.0),
+        );
+        final show = Curves.easeOut.transform(((t - 0.55) / 0.45).clamp(0, 1));
+        return LayoutBuilder(
+          builder: (context, c) {
+            final o = from!;
+            // Far enough to cover the furthest corner.
+            final far = [
+              o,
+              Offset(c.maxWidth - o.dx, o.dy),
+              Offset(o.dx, c.maxHeight - o.dy),
+              Offset(c.maxWidth - o.dx, c.maxHeight - o.dy),
+            ].map((v) => v.distance).reduce((a, b) => a > b ? a : b);
+            return Stack(
+              children: [
+                Positioned.fill(child: ColoredBox(color: page)),
+                Positioned.fill(
+                  child: Opacity(
+                    opacity: show,
+                    child: Transform.scale(
+                      scale: 0.96 + 0.04 * show,
+                      child: child,
+                    ),
+                  ),
+                ),
+                if (show < 1)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: Opacity(
+                        opacity: 1 - show,
+                        child: CustomPaint(
+                          painter: _CirclePainter(
+                            center: o,
+                            radius: _startRadius + (far - _startRadius) * grow,
+                            color: Color.lerp(AppColors.volt, page, tint)!,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _CirclePainter extends CustomPainter {
+  _CirclePainter({
+    required this.center,
+    required this.radius,
+    required this.color,
+  });
+  final Offset center;
+  final double radius;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      canvas.drawCircle(center, radius, Paint()..color = color);
+
+  @override
+  bool shouldRepaint(_CirclePainter o) =>
+      o.radius != radius || o.color != color || o.center != center;
 }
 
 /// Asks before stopping the recovery check. True if it was stopped.
