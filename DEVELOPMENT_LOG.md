@@ -4,6 +4,7 @@
 - Three Opus design reviews, combined into D36. New `recovery_check_card.dart` (usual, comparable checks, card shared with the run summary).
 - Mid-run Recovery test button removed (controller API kept). "Skip the recovery check?" dialog on Done/Skip.
 - Build 1.0.0+10.
+- Outdoor checks note if the runner walked (GPS, D37). Database v5. Build 1.0.0+11.
 
 ## 2026-12-18 — Recovery: percentages and an automatic check
 - Drops shown as % of start too, tests compared by starting zone (D34). Database v4 (`recovery_sessions.start_zone`).

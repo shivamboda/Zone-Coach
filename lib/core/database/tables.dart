@@ -120,6 +120,11 @@ class RecoverySessions extends Table with SyncColumns {
   /// only compared between tests that started in the same zone.
   IntColumn get startZone => integer().nullable()();
 
+  /// Check after a run, outdoors (v5): true if GPS showed the runner walked
+  /// away during it, false if they stayed put. Null when unknown (indoors,
+  /// older tests). Walked and standing checks are compared separately.
+  BoolColumn get walked => boolean().nullable()();
+
   /// Null means "not measured" — we never invent a value.
   IntColumn get hr60 => integer().nullable()();
   IntColumn get hr120 => integer().nullable()();

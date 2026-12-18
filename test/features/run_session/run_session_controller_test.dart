@@ -579,6 +579,43 @@ void main() {
       expect(await db.select(db.hrSamples).get(), hasLength(423));
     });
 
+    /// Heart rate falling after Finish while the runner moves [mps] north
+    /// from where they stopped (outdoors).
+    Future<void> recoverMoving(double mps) async {
+      final stoppedAt = 300 * 3.0;
+      for (var i = 1; i <= 130; i++) {
+        now = t0.add(Duration(seconds: 300 + i));
+        location.fixes.add(fixAt(now, northMetres: stoppedAt + i * mps));
+        hr.emit((165 - i * 0.4).round(), now);
+        await pumpEventQueue();
+        c.tick();
+      }
+      await pumpEventQueue(times: 20);
+    }
+
+    test('outdoors, standing still: marked as stood', () async {
+      await runThenFinish(165);
+      await recoverMoving(0);
+      final saved = await db.select(db.recoverySessions).getSingle();
+      expect(saved.walked, isFalse);
+      expect(saved.status, RecoveryStatus.complete);
+    });
+
+    test('outdoors, walking away: marked as walked', () async {
+      await runThenFinish(165);
+      await recoverMoving(1.3); // easy walk
+      final saved = await db.select(db.recoverySessions).getSingle();
+      expect(saved.walked, isTrue);
+    });
+
+    test('indoors: unknown, the phone may sit on the machine', () async {
+      await settings.setIndoor(true);
+      await runThenFinish(165);
+      await recover(165, 0.4, 130);
+      final saved = await db.select(db.recoverySessions).getSingle();
+      expect(saved.walked, isNull);
+    });
+
     test('not after an easy run (below zone 3)', () async {
       await runThenFinish(120);
       expect(c.state.value.recovery, isNull);

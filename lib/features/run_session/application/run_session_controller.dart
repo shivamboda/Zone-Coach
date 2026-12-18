@@ -409,6 +409,10 @@ class RunSessionController {
   // --------------------------------------------------------------- inputs
 
   void _onFix(LocationFix fix) {
+    if (_checkingAfterRun) {
+      _trackCheckMovement(fix);
+      return;
+    }
     final t = _tracker;
     final runId = _runId;
     if (t == null || runId == null || !state.value.isActive) return;
@@ -809,6 +813,10 @@ class RunSessionController {
             status: test.status,
             startHr: test.startHr!,
             startZone: _zones?.zoneOf(test.startHr!),
+            // Only outdoors: indoors the phone may sit on the machine.
+            walked: test.mode == RecoveryMode.afterRun && !_indoor
+                ? _checkMovedM >= walkedAwayM
+                : null,
             hr60: test.hr60,
             hr120: test.hr120,
             source: _hrSource ?? HrSourceKind.ble,
@@ -970,6 +978,8 @@ class RunSessionController {
       t.pause(now);
       _checkingAfterRun = true;
       _recovery = check;
+      _checkAnchor = null;
+      _checkMovedM = 0;
       _saidOneMinute = false;
       _cue('recovery  check after finishing');
       announcer.add(
@@ -986,6 +996,34 @@ class RunSessionController {
 
   /// True from Finish until the after-run recovery check ends.
   bool _checkingAfterRun = false;
+
+  /// Where the runner was at the first good fix of the check, and the
+  /// furthest they've been from it since (outdoors only).
+  LocationFix? _checkAnchor;
+  double _checkMovedM = 0;
+
+  /// Further than this from the start of the check means they walked.
+  /// Walking for 2 minutes covers ~150 m; standing GPS rarely drifts this far
+  /// with a good fix.
+  static const walkedAwayM = 40.0;
+
+  /// Fixes less accurate than this are ignored for the walk check.
+  static const checkFixAccuracyM = 20.0;
+
+  void _trackCheckMovement(LocationFix fix) {
+    final test = _recovery;
+    if (test == null || fix.accuracyM > checkFixAccuracyM) return;
+    if (fix.timestamp.difference(test.startedAt) > RecoveryTest.secondMark) {
+      return;
+    }
+    final a = _checkAnchor;
+    if (a == null) {
+      _checkAnchor = fix;
+      return;
+    }
+    final d = haversineM(a.latitude, a.longitude, fix.latitude, fix.longitude);
+    if (d > _checkMovedM) _checkMovedM = d;
+  }
 
   /// The recovery check to run after finishing, or null: only after a real
   /// effort (heart rate in zone 3 or above), with a live sensor, and if the

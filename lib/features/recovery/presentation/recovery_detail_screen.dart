@@ -41,6 +41,7 @@ final _detailProvider = FutureProvider.autoDispose.family<_DetailData?, String>(
       (o) =>
           o.mode == s.mode &&
           zoneOf(o) == zoneOf(s) &&
+          (o.walked ?? false) == (s.walked ?? false) &&
           o.status == RecoveryStatus.complete &&
           o.id != s.id,
     );
@@ -102,9 +103,9 @@ class _Body extends ConsumerWidget {
         Text(
           '${Fmt.shortDate(s.startedAt).toUpperCase()} · '
           '${switch (s.mode) {
-            RecoveryMode.passive => 'EARLIER TEST · STANDING',
-            RecoveryMode.active => 'EARLIER TEST · WALKING',
-            RecoveryMode.afterRun => 'CHECK AFTER RUN',
+            RecoveryMode.passive => 'STANDING TEST',
+            RecoveryMode.active => 'WALKING TEST',
+            RecoveryMode.afterRun => s.walked == true ? 'CHECK · WALKED' : 'CHECK AFTER RUN',
           }}'
           '${data.zone == null || data.zone == 0 ? '' : ' · FROM ZONE ${data.zone}'}',
           style: theme.textTheme.labelMedium?.copyWith(color: muted),

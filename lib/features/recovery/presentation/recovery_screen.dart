@@ -77,7 +77,9 @@ class RecoveryScreen extends ConsumerWidget {
               if (latest != null) ...[
                 const SizedBox(height: AppSpacing.md),
                 SectionCard(
-                  title: zone > 0 ? 'Zone $zone trend' : 'Trend',
+                  title:
+                      '${zone > 0 ? 'Zone $zone' : 'Your'} '
+                      '${latest.walked == true ? 'walking ' : ''}trend',
                   child: inZone.length < _trendMin
                       ? Text(
                           '${_trendMin - inZone.length} more '
@@ -107,6 +109,7 @@ class RecoveryScreen extends ConsumerWidget {
                     session: s,
                     zone: startZoneOf(s, zones),
                     run: runs[s.runId],
+                    tag: s.walked == true ? 'walked' : null,
                   ),
               ],
               if (earlier.isNotEmpty) ...[

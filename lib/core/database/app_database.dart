@@ -18,7 +18,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.defaults() : super(driftDatabase(name: 'zone_coach'));
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -30,6 +30,10 @@ class AppDatabase extends _$AppDatabase {
       // v4: the zone a recovery test started in.
       if (from < 4) {
         await m.addColumn(recoverySessions, recoverySessions.startZone);
+      }
+      // v5: whether the runner walked during a check after a run.
+      if (from < 5) {
+        await m.addColumn(recoverySessions, recoverySessions.walked);
       }
     },
     beforeOpen: (details) async {

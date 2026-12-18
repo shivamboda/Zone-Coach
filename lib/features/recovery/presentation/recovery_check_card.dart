@@ -30,6 +30,7 @@ List<RecoverySession> comparableBefore(
     for (final o in all)
       if (o.id != s.id &&
           o.mode == s.mode &&
+          (o.walked ?? false) == (s.walked ?? false) &&
           isCounted(o) &&
           o.startedAt.isBefore(s.startedAt) &&
           startZoneOf(o, zones) == zone)
@@ -76,7 +77,9 @@ class RecoveryCheckCard extends StatelessWidget {
     final muted = theme.colorScheme.onSurfaceVariant;
     final palette = AppPalette.of(context);
     final s = session;
-    final zoneText = zone > 0 ? ' · from zone $zone' : '';
+    final zoneText =
+        (zone > 0 ? ' · from zone $zone' : '') +
+        (s.walked == true ? ' · walked' : '');
     final label = Text(
       (title ?? 'RECOVERY CHECK') + zoneText.toUpperCase(),
       style: theme.textTheme.labelMedium?.copyWith(color: muted),

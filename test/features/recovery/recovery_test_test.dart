@@ -3,7 +3,7 @@ import 'package:zone_coach/features/recovery/presentation/recovery_check_card.da
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zone_coach/features/recovery/domain/recovery_test.dart';
 
-RecoverySession _s(int day, int startHr, int hr60, {int? zone}) =>
+RecoverySession _s(int day, int startHr, int hr60, {int? zone, bool? walked}) =>
     RecoverySession(
       id: 'r$day',
       createdAt: DateTime(2026),
@@ -13,6 +13,7 @@ RecoverySession _s(int day, int startHr, int hr60, {int? zone}) =>
       status: RecoveryStatus.complete,
       startHr: startHr,
       startZone: zone,
+      walked: walked,
       hr60: hr60,
       hr120: hr60 - 10,
       hrSource: HrSourceKind.ble,
@@ -28,6 +29,7 @@ void main() {
       _s(14, 175, 157, zone: 5), // −18
       _s(12, 150, 110, zone: 3), // other zone: ignored
       _s(25, 175, 100, zone: 5), // later: ignored
+      _s(10, 175, 120, zone: 5, walked: true), // walked: compared apart
     ];
     final before = comparableBefore(latest, all, null);
     expect(before.map((s) => s.id), ['r18', 'r16', 'r14']);
