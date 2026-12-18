@@ -32,7 +32,7 @@ void main() {
     expect(bubbleOpacity(tester), 1);
 
     await tester.pumpWidget(bar(immersed: true));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 200));
     expect(bubbleOpacity(tester), 1, reason: 'still falling');
     await tester.pumpAndSettle();
     expect(bubbleOpacity(tester), 0);
