@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import 'liquid_nav_bar.dart';
+import 'providers.dart';
 
 import '../features/dashboard/presentation/home_screen.dart';
 import '../features/ghostlap/presentation/route_detail_screen.dart';
@@ -7,6 +11,7 @@ import '../features/ghostlap/presentation/routes_screen.dart';
 import '../features/history/presentation/history_screen.dart';
 import '../features/recovery/presentation/recovery_detail_screen.dart';
 import '../features/recovery/presentation/recovery_screen.dart';
+import '../features/run_session/application/run_session_controller.dart';
 import '../features/run_session/presentation/run_screen.dart';
 import '../features/run_session/presentation/run_summary_view.dart';
 import '../features/run_session/presentation/sensor_picker_screen.dart';
@@ -67,46 +72,57 @@ StatefulShellBranch _branch(String path, Widget screen) => StatefulShellBranch(
   routes: [GoRoute(path: path, builder: (_, _) => screen)],
 );
 
-class _TabShell extends StatelessWidget {
+class _TabShell extends ConsumerWidget {
   const _TabShell({required this.shell});
 
   final StatefulNavigationShell shell;
 
+  static const _items = [
+    NavItem(Icons.home_outlined, Icons.home_rounded, 'Home'),
+    NavItem(Icons.route_outlined, Icons.route_rounded, 'GhostLap'),
+    NavItem(Icons.directions_run_outlined, Icons.directions_run_rounded, 'Run'),
+    NavItem(
+      Icons.monitor_heart_outlined,
+      Icons.monitor_heart_rounded,
+      'Recovery',
+    ),
+    NavItem(Icons.history_outlined, Icons.history_rounded, 'History'),
+  ];
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final run = ref.watch(runSessionProvider);
+    final inset = MediaQuery.paddingOf(context).bottom;
     return Scaffold(
-      body: shell,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: shell.currentIndex,
-        onDestinationSelected: (i) =>
-            shell.goBranch(i, initialLocation: i == shell.currentIndex),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
-            label: 'Home',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.route_outlined),
-            selectedIcon: Icon(Icons.route),
-            label: 'GhostLap',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.directions_run_outlined),
-            selectedIcon: Icon(Icons.directions_run),
-            label: 'Run',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.monitor_heart_outlined),
-            selectedIcon: Icon(Icons.monitor_heart),
-            label: 'Recovery',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.history_outlined),
-            selectedIcon: Icon(Icons.history),
-            label: 'History',
-          ),
-        ],
+      // Pages end at the bar's top edge; only the bubble rises over them.
+      extendBody: true,
+      body: Padding(
+        padding: EdgeInsets.only(bottom: LiquidNavBar.barHeight + inset),
+        child: MediaQuery.removePadding(
+          context: context,
+          removeBottom: true,
+          child: shell,
+        ),
+      ),
+      bottomNavigationBar: ValueListenableBuilder(
+        valueListenable: run.state,
+        builder: (context, s, _) => LiquidNavBar(
+          items: _items,
+          selectedIndex: shell.currentIndex,
+          onSelected: (i) =>
+              shell.goBranch(i, initialLocation: i == shell.currentIndex),
+          liveIndex: 2,
+          // Pulse speed in steps of 5 bpm, so it doesn't restart every
+          // second.
+          live: s.isActive
+              ? LiveBeat(
+                  bpm: s.hrBpm == null || s.hrStale
+                      ? null
+                      : (s.hrBpm! / 5).round() * 5,
+                  paused: s.phase == RunPhase.paused,
+                )
+              : null,
+        ),
       ),
     );
   }

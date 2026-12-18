@@ -97,7 +97,7 @@ void main() {
     }
 
     Future<void> openDelete(WidgetTester tester) async {
-      await tester.tap(find.text('Home'));
+      await tester.tap(find.byKey(const ValueKey('tab_Home')));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
@@ -118,6 +118,13 @@ void main() {
     testWidgets('is refused while recording, and nothing is lost', (
       tester,
     ) async {
+      // The Run tab pulses while recording; with motion off it holds still
+      // so the screen can settle.
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
       await pumpApp(tester);
       await session(tester).start();
       await tester.pump();
@@ -209,20 +216,23 @@ void main() {
   testWidgets('every tab opens and shows its empty state', (tester) async {
     await pumpApp(tester);
 
-    await tester.tap(find.text('GhostLap'));
+    await tester.tap(find.byKey(const ValueKey('tab_GhostLap')));
     await tester.pumpAndSettle();
     expect(find.text('No routes yet'), findsOneWidget);
 
-    await tester.tap(find.text('Run').last);
+    await tester.tap(find.byKey(const ValueKey('tab_Run')));
     await tester.pumpAndSettle();
     expect(find.text('START'), findsOneWidget);
     expect(find.text('No heart-rate sensor'), findsOneWidget);
 
-    await tester.tap(find.text('Recovery'));
+    await tester.tap(find.byKey(const ValueKey('tab_Recovery')));
     await tester.pumpAndSettle();
-    expect(find.text('Finish a Z3+ run, then stand still 2 min'), findsOneWidget);
+    expect(
+      find.text('Finish a Z3+ run, then stand still 2 min'),
+      findsOneWidget,
+    );
 
-    await tester.tap(find.text('History'));
+    await tester.tap(find.byKey(const ValueKey('tab_History')));
     await tester.pumpAndSettle();
     expect(find.text('No runs yet'), findsOneWidget);
   });
@@ -235,7 +245,7 @@ void main() {
     expect(find.text('5.00 km', findRichText: true), findsWidgets);
     expect(find.text('5:00 /km', findRichText: true), findsOneWidget);
 
-    await tester.tap(find.text('History'));
+    await tester.tap(find.byKey(const ValueKey('tab_History')));
     await tester.pumpAndSettle();
     expect(find.text('5.00 km'), findsWidgets);
   });
@@ -244,7 +254,7 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
-    await tester.tap(find.text('Run').last);
+    await tester.tap(find.byKey(const ValueKey('tab_Run')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('START'));
     for (var i = 0; i < 5; i++) {
@@ -298,7 +308,7 @@ void main() {
     await settings.setGhostInterval(250);
     await settings.setGhostRaceBest(false);
     await pumpApp(tester);
-    await tester.tap(find.text('GhostLap'));
+    await tester.tap(find.byKey(const ValueKey('tab_GhostLap')));
     await tester.pumpAndSettle();
     expect(find.textContaining('every 250 m'), findsOneWidget);
     expect(find.textContaining('your last run'), findsOneWidget);
