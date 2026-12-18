@@ -169,12 +169,13 @@ Future<void> _seed(AppDatabase db) async {
         .insert(
           RecoverySessionsCompanion.insert(
             startedAt: _now.subtract(Duration(days: 30 - i * 4)),
-            mode: RecoveryMode.passive,
+            // Two old mid-run tests, then checks after runs, mostly from
+            // zone 5.
+            mode: i < 2 ? RecoveryMode.passive : RecoveryMode.afterRun,
             status: RecoveryStatus.complete,
-            // Two starting zones, so the zone filter shows.
-            startHr: i.isOdd ? 178 : 158,
-            hr60: Value((i.isOdd ? 178 : 158) - drops[i].$1),
-            hr120: Value((i.isOdd ? 178 : 158) - drops[i].$2),
+            startHr: i == 4 ? 158 : 178,
+            hr60: Value((i == 4 ? 158 : 178) - drops[i].$1),
+            hr120: Value((i == 4 ? 158 : 178) - drops[i].$2),
             hrSource: HrSourceKind.ble,
           ),
         );

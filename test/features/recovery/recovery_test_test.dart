@@ -1,8 +1,40 @@
+import 'package:zone_coach/core/database/app_database.dart';
+import 'package:zone_coach/features/recovery/presentation/recovery_check_card.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zone_coach/core/database/tables.dart';
 import 'package:zone_coach/features/recovery/domain/recovery_test.dart';
 
+RecoverySession _s(int day, int startHr, int hr60, {int? zone}) =>
+    RecoverySession(
+      id: 'r$day',
+      createdAt: DateTime(2026),
+      updatedAt: DateTime(2026),
+      startedAt: DateTime(2026, 12, day),
+      mode: RecoveryMode.afterRun,
+      status: RecoveryStatus.complete,
+      startHr: startHr,
+      startZone: zone,
+      hr60: hr60,
+      hr120: hr60 - 10,
+      hrSource: HrSourceKind.ble,
+    );
+
 void main() {
+  test('your usual: median of the last 5 checks from the same zone', () {
+    final latest = _s(20, 175, 150, zone: 5);
+    final all = [
+      latest,
+      _s(18, 175, 155, zone: 5), // −20
+      _s(16, 175, 140, zone: 5), // −35 (one odd test)
+      _s(14, 175, 157, zone: 5), // −18
+      _s(12, 150, 110, zone: 3), // other zone: ignored
+      _s(25, 175, 100, zone: 5), // later: ignored
+    ];
+    final before = comparableBefore(latest, all, null);
+    expect(before.map((s) => s.id), ['r18', 'r16', 'r14']);
+    expect(usualDrop(before), 20);
+    expect(usualDrop(const []), isNull);
+  });
+
   test('drops as a share of the starting heart rate', () {
     expect(dropPercent(151, 41), 27);
     expect(dropPercent(180, 41), 23);

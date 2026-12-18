@@ -1,6 +1,7 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/database/app_database.dart';
@@ -67,7 +68,7 @@ class RecoveryDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final data = ref.watch(_detailProvider(id));
     return Scaffold(
-      appBar: AppBar(title: const Text('Recovery test')),
+      appBar: AppBar(title: const Text('Recovery check')),
       body: data.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => ErrorState(message: '$e'),
@@ -101,9 +102,9 @@ class _Body extends ConsumerWidget {
         Text(
           '${Fmt.shortDate(s.startedAt).toUpperCase()} · '
           '${switch (s.mode) {
-            RecoveryMode.passive => 'PASSIVE',
-            RecoveryMode.active => 'ACTIVE',
-            RecoveryMode.afterRun => 'AFTER RUN',
+            RecoveryMode.passive => 'EARLIER TEST · STANDING',
+            RecoveryMode.active => 'EARLIER TEST · WALKING',
+            RecoveryMode.afterRun => 'CHECK AFTER RUN',
           }}'
           '${data.zone == null || data.zone == 0 ? '' : ' · FROM ZONE ${data.zone}'}',
           style: theme.textTheme.labelMedium?.copyWith(color: muted),
@@ -161,6 +162,14 @@ class _Body extends ConsumerWidget {
                       : 'Best (${Fmt.shortDate(data.best!.startedAt)})',
                 ),
         ),
+        if (s.runId != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          OutlinedButton.icon(
+            onPressed: () => context.push('/runs/${s.runId}'),
+            icon: const Icon(Icons.directions_run_rounded),
+            label: const Text('View run'),
+          ),
+        ],
         const SizedBox(height: AppSpacing.lg),
         TextButton(
           style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),

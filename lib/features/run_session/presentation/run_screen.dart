@@ -45,14 +45,21 @@ class RunScreen extends ConsumerWidget {
                   ),
                   child: RecoveryLivePanel(
                     recovery: s.recovery!,
-                    onCancel: controller.cancelRecovery,
+                    onCancel: () => _skipCheck(context, controller),
                   ),
                 ),
               Expanded(
                 child: RunSummaryView(
                   runId: s.runId!,
                   justFinished: true,
-                  onDone: controller.reset,
+                  // Done mid-check asks first: a tired runner taps it
+                  // without thinking.
+                  onDone: () async {
+                    if (controller.state.value.recovery == null ||
+                        await _skipCheck(context, controller)) {
+                      controller.reset();
+                    }
+                  },
                   onDeleted: controller.reset,
                 ),
               ),
@@ -62,4 +69,34 @@ class RunScreen extends ConsumerWidget {
       },
     );
   }
+}
+
+/// Asks before stopping the recovery check. True if it was stopped.
+Future<bool> _skipCheck(
+  BuildContext context,
+  RunSessionController controller,
+) async {
+  final skip = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Skip the recovery check?'),
+      content: const Text(
+        "It takes two minutes of standing still. If you skip it, it isn't "
+        'saved.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('Skip'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Keep checking'),
+        ),
+      ],
+    ),
+  );
+  if (skip != true) return false;
+  controller.cancelRecovery();
+  return true;
 }

@@ -151,8 +151,6 @@ class LiveRunView extends StatelessWidget {
                     ),
                   ],
                   const Spacer(),
-                  if (s.hasSensor && s.recovery == null && !paused)
-                    RecoveryTestButton(controller: controller),
                   const SizedBox(height: AppSpacing.sm),
                   _Controls(controller: controller, paused: paused),
                 ],

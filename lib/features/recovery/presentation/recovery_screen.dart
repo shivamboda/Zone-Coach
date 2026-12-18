@@ -6,67 +6,52 @@ import 'package:go_router/go_router.dart';
 import '../../../app/providers.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/design_system/components.dart';
-import '../../../core/design_system/fun_components.dart';
 import '../../../core/design_system/tokens.dart';
+import '../../../core/utils/activity.dart';
 import '../../../core/utils/formatters.dart';
-import '../../history/data/run_repository.dart';
+import '../../zone_coach/domain/hr_zones.dart';
 import '../domain/recovery_test.dart';
+import 'recovery_check_card.dart';
 
-/// Colours for the two recovery measures, used consistently everywhere.
 /// Recovery chart series colours, from the theme's palette.
 Color oneMinColor(BuildContext context) => AppPalette.of(context).data;
 Color twoMinColor(BuildContext context) => AppPalette.of(context).twoMin;
 
-class RecoveryScreen extends ConsumerStatefulWidget {
+/// Checks needed in one zone before a trend is drawn.
+const _trendMin = 3;
+
+/// One screen: the latest check after a run, how it compares with the
+/// runner's usual from the same zone, the trend for that zone, and every
+/// check. Tests from the old mid-run button sit apart, not counted.
+class RecoveryScreen extends ConsumerWidget {
   const RecoveryScreen({super.key});
 
   @override
-  ConsumerState<RecoveryScreen> createState() => _RecoveryScreenState();
-}
-
-class _RecoveryScreenState extends ConsumerState<RecoveryScreen> {
-  /// Null until the user picks a tab: then the type of the latest test.
-  RecoveryMode? _picked;
-
-  /// Starting zone to compare (0 = all). Null: the latest test's zone.
-  int? _pickedZone;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final sessions = ref.watch(recoverySessionsProvider);
-    final now = ref.watch(clockProvider)();
     final zones = ref.watch(zoneSettingsProvider).value?.zones;
-    // Older tests didn't store their zone: work it out from today's zones.
-    int zoneOf(RecoverySession s) =>
-        s.startZone ?? zones?.zoneOf(s.startHr) ?? 0;
+    final runs = {
+      for (final r in ref.watch(allRunsProvider).value ?? const <Run>[])
+        r.id: r,
+    };
     return Scaffold(
       appBar: AppBar(title: const Text('Recovery')),
       body: sessions.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => ErrorState(message: '$e'),
         data: (all) {
-          if (all.isEmpty) return const _Empty();
-          final mode = _picked ?? all.first.mode;
-          final ofMode = all.where((s) => s.mode == mode).toList();
-          final completeAll = ofMode
-              .where((s) => s.status == RecoveryStatus.complete)
+          final checks = all
+              .where((s) => s.mode == RecoveryMode.afterRun)
               .toList();
-          final zonesTested = {
-            for (final s in completeAll) zoneOf(s),
-          }.where((z) => z > 0).toList()..sort();
-          var zone =
-              _pickedZone ??
-              (completeAll.isEmpty ? 0 : zoneOf(completeAll.first));
-          if (zone != 0 && !zonesTested.contains(zone)) zone = 0;
-          // Like with like: a drop from zone 5 isn't comparable with one
-          // from zone 3.
-          final complete = zone == 0
-              ? completeAll
-              : completeAll.where((s) => zoneOf(s) == zone).toList();
-          final bestIds = {
-            for (final z in zonesTested)
-              _best(completeAll.where((s) => zoneOf(s) == z))?.id,
-          };
+          final earlier = all
+              .where((s) => s.mode != RecoveryMode.afterRun)
+              .toList();
+          if (all.isEmpty) return const _Empty();
+          final latest = checks.where(isCounted).firstOrNull;
+          final zone = latest == null ? 0 : startZoneOf(latest, zones);
+          final inZone = latest == null
+              ? const <RecoverySession>[]
+              : [latest, ...comparableBefore(latest, all, zones)];
           return ListView(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.md,
@@ -75,88 +60,59 @@ class _RecoveryScreenState extends ConsumerState<RecoveryScreen> {
               AppSpacing.xl,
             ),
             children: [
-              SegmentedButton<RecoveryMode>(
-                segments: const [
-                  ButtonSegment(
-                    value: RecoveryMode.passive,
-                    label: Text('Passive'),
-                    icon: Icon(Icons.accessibility_new_rounded),
-                  ),
-                  ButtonSegment(
-                    value: RecoveryMode.active,
-                    label: Text('Active'),
-                    icon: Icon(Icons.directions_walk_rounded),
-                  ),
-                  ButtonSegment(
-                    value: RecoveryMode.afterRun,
-                    label: Text('After run'),
-                    icon: Icon(Icons.flag_rounded),
-                  ),
-                ],
-                showSelectedIcon: false,
-                selected: {mode},
-                onSelectionChanged: (s) => setState(() {
-                  _picked = s.first;
-                  _pickedZone = null;
-                }),
-              ),
-              if (zonesTested.length > 1) ...[
-                const SizedBox(height: AppSpacing.sm),
-                Wrap(
-                  spacing: AppSpacing.sm,
-                  children: [
-                    for (final z in [...zonesTested, 0])
-                      ChoiceChip(
-                        label: Text(z == 0 ? 'All' : 'Zone $z'),
-                        showCheckmark: false,
-                        selected: z == zone,
-                        onSelected: (_) => setState(() => _pickedZone = z),
-                      ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: AppSpacing.md),
-              if (complete.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  child: Text(
-                    mode == RecoveryMode.afterRun
-                        ? 'No checks yet. One runs by itself when you finish '
-                              'a run in zone 3 or above.'
-                        : 'No complete ${mode.name} tests yet.',
-                    textAlign: TextAlign.center,
+              if (latest != null)
+                InkWell(
+                  borderRadius: BorderRadius.circular(AppRadii.card),
+                  onTap: () => context.push('/recovery/${latest.id}'),
+                  child: RecoveryCheckCard(
+                    session: latest,
+                    zone: zone,
+                    usual: usualDrop(comparableBefore(latest, all, zones)),
+                    title:
+                        'LATEST · ${Fmt.shortDate(latest.startedAt).toUpperCase()}',
                   ),
                 )
-              else ...[
-                _Latest(
-                  session: complete.first,
-                  all: complete,
-                  zone: zoneOf(complete.first),
-                ),
+              else
+                const _NoChecksYet(),
+              if (latest != null) ...[
                 const SizedBox(height: AppSpacing.md),
-                _Bests(complete: complete),
-                if (complete.length >= 2) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  SectionCard(
-                    title: 'Trend',
-                    child: _TrendChart(sessions: complete.reversed.toList()),
-                  ),
-                ],
-                // Averages only say something once there are two tests.
-                if (complete.length >= 2) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  _Periods(complete: complete, now: now),
-                ],
-              ],
-              const SizedBox(height: AppSpacing.lg),
-              Text('All tests', style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: AppSpacing.sm),
-              for (final s in ofMode)
-                _SessionTile(
-                  session: s,
-                  zone: zoneOf(s),
-                  isBest: bestIds.contains(s.id),
+                SectionCard(
+                  title: zone > 0 ? 'Zone $zone trend' : 'Trend',
+                  child: inZone.length < _trendMin
+                      ? Text(
+                          '${_trendMin - inZone.length} more '
+                          '${zone > 0 ? 'zone $zone ' : ''}'
+                          'check${_trendMin - inZone.length == 1 ? '' : 's'} '
+                          'for a trend. Only checks that start in the same '
+                          'zone are compared.',
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                        )
+                      : _TrendDots(sessions: inZone.reversed.toList()),
                 ),
+              ],
+              if (checks.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.lg),
+                Text(
+                  'Past checks',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                for (final s in checks)
+                  _CheckTile(
+                    session: s,
+                    zone: startZoneOf(s, zones),
+                    run: runs[s.runId],
+                  ),
+              ],
+              if (earlier.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.md),
+                _Earlier(sessions: earlier, zones: zones, runs: runs),
+              ],
               const SizedBox(height: AppSpacing.md),
               const _Disclaimer(),
             ],
@@ -167,247 +123,79 @@ class _RecoveryScreenState extends ConsumerState<RecoveryScreen> {
   }
 }
 
-int _drop(RecoverySession s, int? later) => s.startHr - later!;
+/// 1-minute drops in one zone over time: dots, plus the runner's usual.
+class _TrendDots extends StatelessWidget {
+  const _TrendDots({required this.sessions});
 
-/// Biggest 1-minute drop, or null.
-RecoverySession? _best(Iterable<RecoverySession> l) => l.isEmpty
-    ? null
-    : l.reduce((a, b) => _drop(b, b.hr60) > _drop(a, a.hr60) ? b : a);
-
-class _Latest extends StatelessWidget {
-  const _Latest({required this.session, required this.all, required this.zone});
-  final RecoverySession session;
-  final List<RecoverySession> all;
-  final int zone;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
-    final d60 = _drop(session, session.hr60);
-    final d120 = _drop(session, session.hr120);
-    final avg60 = all.length < 2
-        ? null
-        : all.skip(1).map((s) => _drop(s, s.hr60)).reduce((a, b) => a + b) /
-              (all.length - 1);
-    return SectionCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'LATEST · ${Fmt.shortDate(session.startedAt).toUpperCase()}',
-            style: theme.textTheme.labelMedium?.copyWith(color: muted),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: _BigDrop(
-                  label: '1 MIN',
-                  value: d60,
-                  startHr: session.startHr,
-                  color: oneMinColor(context),
-                ),
-              ),
-              Expanded(
-                child: _BigDrop(
-                  label: '2 MIN',
-                  value: d120,
-                  startHr: session.startHr,
-                  color: twoMinColor(context),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'From ${session.startHr} bpm'
-            '${zone > 0 ? ' (zone $zone)' : ''}'
-            '${avg60 == null ? '' : ' · ${_vsAverage(d60, avg60)}'}',
-            style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-          ),
-        ],
-      ),
-    );
-  }
-
-  static String _vsAverage(int d, double avg) {
-    final diff = d - avg;
-    if (diff.abs() < 1) return 'same as your average';
-    return diff > 0
-        ? '${diff.round()} bpm better than your average'
-        : '${(-diff).round()} bpm below your average';
-  }
-}
-
-class _BigDrop extends StatelessWidget {
-  const _BigDrop({
-    required this.label,
-    required this.value,
-    required this.startHr,
-    required this.color,
-  });
-  final String label;
-  final int value;
-  final int startHr;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 6),
-            Text(label, style: theme.textTheme.labelMedium),
-          ],
-        ),
-        Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(
-                text: formatDrop(value),
-                style: theme.textTheme.displayMedium,
-              ),
-              TextSpan(
-                text: ' bpm',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-        Text(
-          '${dropPercent(startHr, value)}% of start',
-          style: theme.textTheme.titleSmall?.copyWith(color: color),
-        ),
-      ],
-    );
-  }
-}
-
-class _Bests extends StatelessWidget {
-  const _Bests({required this.complete});
-  final List<RecoverySession> complete;
-
-  @override
-  Widget build(BuildContext context) {
-    final st = RecoveryStats.of([
-      for (final s in complete) (_drop(s, s.hr60), _drop(s, s.hr120)),
-    ]);
-    return Row(
-      children: [
-        Expanded(
-          child: _PbCard(label: 'Best 1 min', value: st.best60!),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: _PbCard(label: 'Best 2 min', value: st.best120!),
-        ),
-      ],
-    );
-  }
-}
-
-class _PbCard extends StatelessWidget {
-  const _PbCard({required this.label, required this.value});
-  final String label;
-  final int value;
-
-  @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Row(
-        children: [
-          const IconTile(icon: Icons.emoji_events_rounded),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: FittedBox(
-              alignment: Alignment.centerLeft,
-              fit: BoxFit.scaleDown,
-              child: StatTile(
-                label: label,
-                value: formatDrop(value),
-                unit: 'bpm',
-              ),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-class _TrendChart extends StatelessWidget {
-  const _TrendChart({required this.sessions});
-
-  /// Oldest first.
+  /// Oldest first, all in the same zone, all counted.
   final List<RecoverySession> sessions;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
     final recent = sessions.length > 20
         ? sessions.sublist(sessions.length - 20)
         : sessions;
-    LineChartBarData line(int? Function(RecoverySession) pick, Color c) =>
-        LineChartBarData(
-          spots: [
-            for (var i = 0; i < recent.length; i++)
-              FlSpot(
-                i.toDouble(),
-                _drop(recent[i], pick(recent[i])).toDouble(),
-              ),
-          ],
-          color: c,
-          barWidth: 3,
-          isCurved: true,
-          preventCurveOverShooting: true,
-          dotData: const FlDotData(show: true),
-        );
-    // Round the axis to whole steps so labels never collide.
-    final values = [
-      for (final s in recent) ...[
-        _drop(s, s.hr60).toDouble(),
-        _drop(s, s.hr120).toDouble(),
-      ],
-    ];
-    final lo = values.reduce((a, b) => a < b ? a : b);
-    final hi = values.reduce((a, b) => a > b ? a : b);
+    final first = recent.first.startedAt;
+    double x(RecoverySession s) => s.startedAt.difference(first).inHours / 24;
+    final drops = [for (final s in recent) dropAt(s, s.hr60).toDouble()];
+    final usual = usualDrop(recent.reversed.toList())!.toDouble();
+    final lo = [...drops, usual].reduce((a, b) => a < b ? a : b);
+    final hi = [...drops, usual].reduce((a, b) => a > b ? a : b);
     final step = hi - lo > 30 ? 10.0 : 5.0;
-    final minY = (lo / step).floor() * step;
-    final maxY = (hi / step).ceil() * step;
+    final minY = (lo / step).floor() * step - step;
+    final maxY = (hi / step).ceil() * step + step;
+    final maxX = x(recent.last);
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          height: 180,
+          height: 160,
           child: LineChart(
             LineChartData(
               minY: minY,
-              maxY: maxY == minY ? minY + step : maxY,
+              maxY: maxY,
+              minX: -0.5,
+              maxX: maxX + 0.5,
               lineBarsData: [
-                line((s) => s.hr60, oneMinColor(context)),
-                line((s) => s.hr120, twoMinColor(context)),
+                LineChartBarData(
+                  spots: [
+                    for (var i = 0; i < recent.length; i++)
+                      FlSpot(x(recent[i]), drops[i]),
+                  ],
+                  barWidth: 0,
+                  color: Colors.transparent,
+                  dotData: FlDotData(
+                    getDotPainter: (_, _, _, _) => FlDotCirclePainter(
+                      radius: 5,
+                      color: oneMinColor(context),
+                      strokeWidth: 2,
+                      strokeColor: theme.colorScheme.surface,
+                    ),
+                  ),
+                ),
               ],
+              extraLinesData: ExtraLinesData(
+                horizontalLines: [
+                  HorizontalLine(
+                    y: usual,
+                    color: muted,
+                    strokeWidth: 1.5,
+                    dashArray: [6, 4],
+                  ),
+                ],
+              ),
               gridData: FlGridData(
                 drawVerticalLine: false,
                 horizontalInterval: step,
                 getDrawingHorizontalLine: (_) => FlLine(
-                  color: theme.colorScheme.outline.withValues(alpha: 0.5),
+                  color: theme.colorScheme.outline.withValues(alpha: 0.4),
                   strokeWidth: 1,
                 ),
               ),
               borderData: FlBorderData(show: false),
+              lineTouchData: const LineTouchData(enabled: false),
               titlesData: FlTitlesData(
                 topTitles: const AxisTitles(),
                 rightTitles: const AxisTitles(),
@@ -415,8 +203,16 @@ class _TrendChart extends StatelessWidget {
                 leftTitles: AxisTitles(
                   sideTitles: SideTitles(
                     showTitles: true,
-                    reservedSize: 32,
+                    reservedSize: 36,
                     interval: step,
+                    getTitlesWidget: (v, meta) => v == meta.min || v == meta.max
+                        ? const SizedBox.shrink()
+                        : Text(
+                            formatDrop(v.round()),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: muted,
+                            ),
+                          ),
                   ),
                 ),
               ),
@@ -425,123 +221,71 @@ class _TrendChart extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
-          'Drop in bpm · higher is better',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+          '1-minute drop per check · dashed line: your usual '
+          '(${formatDrop(usual.round())}) · higher is better',
+          style: theme.textTheme.bodySmall?.copyWith(color: muted),
         ),
       ],
     );
   }
 }
 
-class _Periods extends StatelessWidget {
-  const _Periods({required this.complete, required this.now});
-  final List<RecoverySession> complete;
-  final DateTime now;
-
-  @override
-  Widget build(BuildContext context) {
-    final weekStart = RunRepository.startOfWeek(now);
-    final monthStart = DateTime(now.year, now.month);
-    String avg(
-      Iterable<RecoverySession> list,
-      int? Function(RecoverySession) f,
-    ) {
-      final l = list.toList();
-      if (l.isEmpty) return '—';
-      return formatDrop(
-        (l.map((s) => _drop(s, f(s))).reduce((a, b) => a + b) / l.length)
-            .round(),
-      );
-    }
-
-    final week = complete.where((s) => !s.startedAt.isBefore(weekStart));
-    final month = complete.where((s) => !s.startedAt.isBefore(monthStart));
-    final theme = Theme.of(context);
-    TableRow row(String label, Iterable<RecoverySession> l) => TableRow(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-          child: Text(label, style: theme.textTheme.bodyLarge),
-        ),
-        Text('${l.length}', textAlign: TextAlign.end),
-        Text(avg(l, (s) => s.hr60), textAlign: TextAlign.end),
-        Text(avg(l, (s) => s.hr120), textAlign: TextAlign.end),
-      ],
-    );
-    final head = theme.textTheme.labelMedium?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
-    return SectionCard(
-      title: 'Averages',
-      child: Table(
-        columnWidths: const {0: FlexColumnWidth(2)},
-        children: [
-          TableRow(
-            children: [
-              const SizedBox(),
-              Text('TESTS', style: head, textAlign: TextAlign.end),
-              Text('1 MIN', style: head, textAlign: TextAlign.end),
-              Text('2 MIN', style: head, textAlign: TextAlign.end),
-            ],
-          ),
-          row('This week', week),
-          row('This month', month),
-          row('All time', complete),
-        ],
-      ),
-    );
-  }
-}
-
-class _SessionTile extends StatelessWidget {
-  const _SessionTile({
+class _CheckTile extends StatelessWidget {
+  const _CheckTile({
     required this.session,
     required this.zone,
-    this.isBest = false,
+    this.run,
+    this.tag,
   });
   final RecoverySession session;
   final int zone;
-  final bool isBest;
+  final Run? run;
+
+  /// "Standing" or "Walking" for tests from the old mid-run button.
+  final String? tag;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
-    final complete = session.status == RecoveryStatus.complete;
-    String d(int? v) => v == null ? '—' : formatDrop(session.startHr - v);
-    String pct(int? v) => v == null
-        ? '—'
-        : '${dropPercent(session.startHr, session.startHr - v)}%';
-
+    final s = session;
+    final counted = isCounted(s);
+    final r = run;
+    final what = r == null
+        ? null
+        : r.isRunning && r.distanceM > 0
+        ? '${Fmt.km(r.distanceM)} km ${r.noun}'
+        : r.indoorMachine?.label.toLowerCase() ?? r.noun;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Card(
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadii.card),
-          onTap: () => context.push('/recovery/${session.id}'),
+          onTap: () => context.push('/recovery/${s.id}'),
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Row(
               children: [
-                IconTile(
-                  icon: Icons.monitor_heart_rounded,
-                  color: complete ? oneMinColor(context) : muted,
-                ),
-                const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '1 min ${d(session.hr60)} · 2 min ${d(session.hr120)}',
-                        style: theme.textTheme.titleMedium,
+                        counted
+                            ? '${formatDrop(dropAt(s, s.hr60))} in 1 min · '
+                                  '${formatDrop(dropAt(s, s.hr120))} in 2'
+                            : 'Not counted',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: counted ? null : muted,
+                        ),
                       ),
                       Text(
-                        '${Fmt.shortDate(session.startedAt)}'
-                        '${zone > 0 ? ' · zone $zone' : ''} · '
-                        '${complete ? '${pct(session.hr60)} / ${pct(session.hr120)}' : 'not counted'}',
+                        [
+                          Fmt.shortDate(s.startedAt),
+                          ?what,
+                          if (zone > 0) 'zone $zone',
+                          ?tag,
+                        ].join(' · '),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: muted,
                         ),
@@ -549,14 +293,80 @@ class _SessionTile extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (isBest) ...[
-                  StatusBadge(label: 'PB', color: theme.colorScheme.primary),
-                  const SizedBox(width: AppSpacing.sm),
-                ],
                 Icon(Icons.chevron_right_rounded, color: muted),
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tests from the old mid-run button: kept, but measured differently, so
+/// not counted in the usual or the trend.
+class _Earlier extends StatelessWidget {
+  const _Earlier({
+    required this.sessions,
+    required this.zones,
+    required this.runs,
+  });
+  final List<RecoverySession> sessions;
+  final HrZones? zones;
+  final Map<String, Run> runs;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        shape: const Border(),
+        collapsedShape: const Border(),
+        title: Text(
+          'Earlier tests (${sessions.length})',
+          style: theme.textTheme.titleMedium,
+        ),
+        subtitle: Text(
+          'Taken during runs, standing or walking. Measured differently, '
+          'so not compared with checks.',
+          style: theme.textTheme.bodySmall?.copyWith(color: muted),
+        ),
+        childrenPadding: const EdgeInsets.fromLTRB(
+          AppSpacing.sm,
+          0,
+          AppSpacing.sm,
+          AppSpacing.sm,
+        ),
+        children: [
+          for (final s in sessions)
+            _CheckTile(
+              session: s,
+              zone: startZoneOf(s, zones),
+              run: runs[s.runId],
+              tag: s.mode == RecoveryMode.passive ? 'standing' : 'walking',
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NoChecksYet extends StatelessWidget {
+  const _NoChecksYet();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SectionCard(
+      title: 'No checks yet',
+      child: Text(
+        'Finish a run with your heart rate in zone 3 or above. The app times '
+        'two minutes of standing still, then tells you how far your heart '
+        'rate dropped.',
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
         ),
       ),
     );
@@ -569,14 +379,12 @@ class _Empty extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const GuideEmptyState(
     icon: Icons.monitor_heart_rounded,
-    title: 'No recovery tests yet',
+    title: 'No recovery checks yet',
     steps: [
-      'Finish a run in zone 3 or above: a 2-minute check starts by '
-          'itself. Or during a run, after a hard minute or two:',
-      'Tap "Recovery test" on the run screen, then stand still (passive) '
-          'or walk easily (active).',
-      'After 2 minutes you\'ll hear how far your heart rate dropped. A '
-          'bigger drop over the weeks usually means improving fitness.',
+      'Finish a run with your heart rate in zone 3 or above.',
+      'Stand still for two minutes. The app times it for you.',
+      "You'll hear how far your heart rate dropped. Over the weeks, bigger "
+          'drops from the same zone usually mean better fitness.',
     ],
     footnote: 'A training indicator, not a medical measurement.',
   );
@@ -589,7 +397,8 @@ class _Disclaimer extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Text(
-      'A training indicator, not a medical measurement.',
+      'Bigger drops mean better recovery. Compare with your own checks, '
+      "not other people's. A training indicator, not a medical measurement.",
       textAlign: TextAlign.center,
       style: theme.textTheme.bodySmall?.copyWith(
         color: theme.colorScheme.onSurfaceVariant,

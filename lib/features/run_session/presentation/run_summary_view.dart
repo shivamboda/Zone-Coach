@@ -15,6 +15,7 @@ import '../domain/run_analysis.dart';
 import '../../zone_coach/domain/hr_zones.dart';
 import '../../ghostlap/domain/route_geometry.dart';
 import '../../ghostlap/presentation/route_shape.dart';
+import '../../recovery/presentation/recovery_check_card.dart';
 import '../../history/presentation/run_list_tile.dart'
     show runDetailShapeProvider;
 
@@ -232,6 +233,8 @@ class _Body extends StatelessWidget {
             child: _ZoneTimes(times: timeInZones(details.hrSamples, zones!)),
           ),
         ],
+        // The recovery check after this run, once it's done.
+        RunRecoverySection(runId: details.run.id),
         const SizedBox(height: AppSpacing.md),
         // Signal-quality detail is for developers only (debug builds).
         if (kDebugMode) ...[

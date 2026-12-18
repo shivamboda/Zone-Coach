@@ -1,5 +1,10 @@
 # Development Log
 
+## 2026-12-18 — Recovery redesigned as one screen
+- Three Opus design reviews, combined into D36. New `recovery_check_card.dart` (usual, comparable checks, card shared with the run summary).
+- Mid-run Recovery test button removed (controller API kept). "Skip the recovery check?" dialog on Done/Skip.
+- Build 1.0.0+10.
+
 ## 2026-12-18 — Recovery: percentages and an automatic check
 - Drops shown as % of start too, tests compared by starting zone (D34). Database v4 (`recovery_sessions.start_zone`).
 - Automatic 2-minute recovery check after a hard finish (D35). New clips `rec_start_after_run`, `rec_rose`.

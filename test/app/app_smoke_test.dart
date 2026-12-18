@@ -220,7 +220,7 @@ void main() {
 
     await tester.tap(find.text('Recovery'));
     await tester.pumpAndSettle();
-    expect(find.text('No recovery tests yet'), findsOneWidget);
+    expect(find.text('No recovery checks yet'), findsOneWidget);
 
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
