@@ -194,6 +194,7 @@ class _LiquidNavBarState extends State<LiquidNavBar>
                               (1 - 0.3 * math.sin(math.pi * hop)) *
                               (1 - fill),
                           ripples: [ripple(0.38), ripple(0.52)],
+                          marker: ((sink - 0.6) / 0.4).clamp(0.0, 1.0),
                           rippleColor: accent,
                           fill: bar,
                           hairline: (isDark ? Colors.white : AppColors.ink)
@@ -368,22 +369,6 @@ class _Tab extends StatelessWidget {
                     : _LivePulse(beat: live!, color: accent, icon: item.icon),
               ),
             ),
-            // With the bubble under: a small dot marks the open tab.
-            if (sunk > 0)
-              Positioned(
-                bottom: 12,
-                child: Opacity(
-                  opacity: sunk,
-                  child: Container(
-                    width: 5,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: accent,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
-              ),
             // The name under the bubble.
             Positioned(
               bottom: 8,
@@ -488,20 +473,15 @@ class _RingPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
     final v = t.value;
+    // One thin ring, leaving the icon and fading, once per heartbeat.
+    final e = Curves.easeOut.transform(v);
     canvas.drawCircle(
       c,
-      14 + 8 * v,
+      13 + 9 * e,
       Paint()
-        ..color = color.withValues(alpha: 0.55 * (1 - v))
+        ..color = color.withValues(alpha: 0.6 * (1 - e))
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2,
-    );
-    canvas.drawCircle(
-      c,
-      15,
-      Paint()
-        ..color = color.withValues(alpha: 0.18)
-        ..style = PaintingStyle.fill,
+        ..strokeWidth = 1.5,
     );
   }
 
@@ -520,7 +500,12 @@ class _BarPainter extends CustomPainter {
     required this.shadow,
     this.ripples = const [],
     this.rippleColor = Colors.transparent,
+    this.marker = 0,
   });
+
+  /// 0–1: a short accent line on the top edge above the open tab, shown
+  /// while the bubble is under.
+  final double marker;
 
   /// 0–1 progress of each ripple running out from [cx].
   final List<double> ripples;
@@ -574,6 +559,19 @@ class _BarPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1,
     );
+    if (marker > 0) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: Offset(cx, top + 1.5),
+            width: 26 * marker,
+            height: 3,
+          ),
+          const Radius.circular(2),
+        ),
+        Paint()..color = rippleColor.withValues(alpha: marker),
+      );
+    }
     // Rings spreading on the surface where the drop went in.
     for (final r in ripples) {
       if (r <= 0 || r >= 1) continue;
@@ -598,5 +596,6 @@ class _BarPainter extends CustomPainter {
       o.cx != cx ||
       o.depth != depth ||
       o.fill != fill ||
+      o.marker != marker ||
       !listEquals(o.ripples, ripples);
 }
