@@ -59,6 +59,10 @@ class LiquidNavBar extends StatefulWidget {
 
   static const _bubble = 52.0;
 
+  /// Gap in the page colour around the bubble, so it never merges with
+  /// something of the same colour scrolled under it.
+  static const _gap = 6.0;
+
   @override
   State<LiquidNavBar> createState() => _LiquidNavBarState();
 }
@@ -205,13 +209,37 @@ class _LiquidNavBarState extends State<LiquidNavBar>
                         ),
                       ),
                     ),
-                    // Tabs.
+                    // The part of the bubble above the bar is its tab's too.
+                    // Below the tabs, so it never takes a neighbour's tap.
+                    if (sink == 0)
+                      Positioned(
+                        left: cx - LiquidNavBar._bubble / 2 - LiquidNavBar._gap,
+                        top:
+                            LiquidNavBar.rise -
+                            LiquidNavBar._bubble / 2 -
+                            6 -
+                            LiquidNavBar._gap,
+                        child: GestureDetector(
+                          excludeFromSemantics: true,
+                          onTap: () => _tap(widget.selectedIndex),
+                          child: const DecoratedBox(
+                            decoration: BoxDecoration(shape: BoxShape.circle),
+                            child: SizedBox.square(
+                              dimension:
+                                  LiquidNavBar._bubble + 2 * LiquidNavBar._gap,
+                            ),
+                          ),
+                        ),
+                      ),
+                    // Tabs: each takes taps over the bar's full height, down
+                    // to the screen edge.
                     Positioned(
                       left: 0,
                       right: 0,
                       top: LiquidNavBar.rise,
-                      height: LiquidNavBar.barHeight,
+                      bottom: 0,
                       child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           for (var i = 0; i < n; i++)
                             Expanded(
@@ -241,11 +269,12 @@ class _LiquidNavBarState extends State<LiquidNavBar>
                     ),
                     // The bubble.
                     Positioned(
-                      left: cx - LiquidNavBar._bubble / 2,
+                      left: cx - LiquidNavBar._bubble / 2 - LiquidNavBar._gap,
                       top:
                           LiquidNavBar.rise -
                           LiquidNavBar._bubble / 2 -
                           6 -
+                          LiquidNavBar._gap -
                           dip +
                           fall * 12,
                       child: IgnorePointer(
@@ -260,19 +289,17 @@ class _LiquidNavBarState extends State<LiquidNavBar>
                               1,
                             ),
                             child: Container(
-                              width: LiquidNavBar._bubble,
-                              height: LiquidNavBar._bubble,
+                              width:
+                                  LiquidNavBar._bubble + 2 * LiquidNavBar._gap,
+                              height:
+                                  LiquidNavBar._bubble + 2 * LiquidNavBar._gap,
                               decoration: BoxDecoration(
                                 color: accent,
                                 shape: BoxShape.circle,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: (isDark ? accent : Colors.black)
-                                        .withValues(alpha: isDark ? 0.35 : 0.2),
-                                    blurRadius: 16,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                ],
+                                border: Border.all(
+                                  color: theme.scaffoldBackgroundColor,
+                                  width: LiquidNavBar._gap,
+                                ),
                               ),
                               child: AnimatedSwitcher(
                                 duration: const Duration(milliseconds: 220),
@@ -351,44 +378,55 @@ class _Tab extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            // The plain icon fades out as the bubble passes over it.
-            Opacity(
-              // Gone before the name appears, so they never overlap.
-              opacity: ((away - 0.4) / 0.6).clamp(0.0, 1.0),
-              child: Transform.translate(
-                offset: Offset(0, -2 + 8 * near),
-                child: live == null
-                    ? Icon(
-                        sunk > 0.5 ? item.selectedIcon : item.icon,
-                        color: Color.lerp(muted, accent, sunk),
-                        size: 24,
-                      )
-                    : _LivePulse(beat: live!, color: accent, icon: item.icon),
-              ),
-            ),
-            // The name under the bubble.
-            Positioned(
-              bottom: 8,
-              child: Opacity(
-                opacity: Curves.easeIn.transform(
-                  ((near - 0.55) / 0.45).clamp(0.0, 1.0),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            height: LiquidNavBar.barHeight,
+            width: double.infinity,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                // The plain icon fades out as the bubble passes over it.
+                Opacity(
+                  // Gone before the name appears, so they never overlap.
+                  opacity: ((away - 0.4) / 0.6).clamp(0.0, 1.0),
+                  child: Transform.translate(
+                    offset: Offset(0, -2 + 8 * near),
+                    child: live == null
+                        ? Icon(
+                            sunk > 0.5 ? item.selectedIcon : item.icon,
+                            color: Color.lerp(muted, accent, sunk),
+                            size: 24,
+                          )
+                        : _LivePulse(
+                            beat: live!,
+                            color: accent,
+                            icon: item.icon,
+                          ),
+                  ),
                 ),
-                child: Transform.translate(
-                  offset: Offset(0, 6 * away),
-                  child: Text(
-                    item.label,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: labelColor,
-                      letterSpacing: 0.3,
+                // The name under the bubble.
+                Positioned(
+                  bottom: 8,
+                  child: Opacity(
+                    opacity: Curves.easeIn.transform(
+                      ((near - 0.55) / 0.45).clamp(0.0, 1.0),
+                    ),
+                    child: Transform.translate(
+                      offset: Offset(0, 6 * away),
+                      child: Text(
+                        item.label,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: labelColor,
+                          letterSpacing: 0.3,
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -590,6 +628,10 @@ class _BarPainter extends CustomPainter {
       );
     }
   }
+
+  /// Only the bar itself: touches beside the bubble reach the page.
+  @override
+  bool hitTest(Offset position) => position.dy >= top;
 
   @override
   bool shouldRepaint(_BarPainter o) =>

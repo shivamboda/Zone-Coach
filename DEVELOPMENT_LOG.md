@@ -1,5 +1,10 @@
 # Development Log
 
+## 2026-12-20 — Tester feedback: bottom bar on a Pixel 7a
+- Tabs only took taps on a 24 dp strip (the icon), on every phone. Now the whole bar, 88 dp with the gesture inset, plus the raised bubble (D43).
+- Home bubble merged with the volt Start a run card: gap ring around the bubble, card moved above This week.
+- Screenshot test takes `SIZE=411x914`. Build 1.0.0+18.
+
 ## 2026-12-18 — Recovery redesigned as one screen
 - Three Opus design reviews, combined into D36. New `recovery_check_card.dart` (usual, comparable checks, card shared with the run summary).
 - Mid-run Recovery test button removed (controller API kept). "Skip the recovery check?" dialog on Done/Skip.

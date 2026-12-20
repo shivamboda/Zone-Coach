@@ -189,7 +189,12 @@ void main() {
   tearDown(() => db.close());
 
   void phone(WidgetTester tester) {
-    tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+    // SIZE=411x914 renders another screen size (a Pixel 7a).
+    final size = (Platform.environment['SIZE'] ?? '390x844')
+        .split('x')
+        .map(double.parse)
+        .toList();
+    tester.view.physicalSize = Size(size[0] * 3, size[1] * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
   }

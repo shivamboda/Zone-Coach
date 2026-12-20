@@ -73,6 +73,9 @@ class HomeScreen extends ConsumerWidget {
             const SizedBox(height: AppSpacing.lg),
             const UnfinishedRunBanner(),
             const SetupCard(),
+            // High on the page, so it isn't cut off by the tab bar.
+            _StartRunCard(onTap: () => context.go('/run')),
+            const SizedBox(height: AppSpacing.md),
             SectionCard(
               child: week.when(
                 loading: () => const SizedBox(
@@ -143,8 +146,6 @@ class HomeScreen extends ConsumerWidget {
                 ),
               ),
             ),
-            const SizedBox(height: AppSpacing.md),
-            _StartRunCard(onTap: () => context.go('/run')),
             const SizedBox(height: AppSpacing.lg),
             Text('Recent sessions', style: theme.textTheme.titleLarge),
             const SizedBox(height: AppSpacing.sm),
