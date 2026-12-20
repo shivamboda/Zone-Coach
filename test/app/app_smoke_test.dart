@@ -61,6 +61,28 @@ void main() {
     expect(find.text('--:-- /km', findRichText: true), findsOneWidget);
   });
 
+  testWidgets('Start a run stays pinned above the tab bar', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(411, 914); // Pixel 7a
+    addTearDown(tester.view.reset);
+    await pumpApp(tester);
+    final start = find.ancestor(
+      of: find.text('Start a run'),
+      matching: find.byType(InkWell),
+    );
+    final before = tester.getRect(start);
+    final bubble = tester.getRect(find.byKey(const ValueKey('nav_bubble')));
+    expect(before.bottom, lessThanOrEqualTo(bubble.top));
+    expect(before.top, greaterThan(914 * 0.7), reason: 'in thumb reach');
+
+    await tester.drag(find.byType(ListView).first, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(start), before);
+    await tester.tap(start);
+    await tester.pumpAndSettle();
+    expect(find.text('START'), findsOneWidget);
+  });
+
   group('Welcome screen', () {
     testWidgets('a fresh install sees it once', (tester) async {
       await pumpApp(tester, welcomed: false);

@@ -320,18 +320,25 @@ class _Row extends StatelessWidget {
             children: [
               Icon(icon, size: 22, color: destructive ? color : muted),
               const SizedBox(width: AppSpacing.md),
-              Text(title, style: style.copyWith(color: color)),
-              const SizedBox(width: AppSpacing.md),
-              // Values line up on the right, shortening with … if needed.
-              Expanded(
-                child: Text(
-                  value ?? '',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.end,
-                  style: style.copyWith(color: muted),
+              // With no value to show, the title may wrap on narrow phones.
+              if (value == null)
+                Expanded(
+                  child: Text(title, style: style.copyWith(color: color)),
+                )
+              else ...[
+                Text(title, style: style.copyWith(color: color)),
+                const SizedBox(width: AppSpacing.md),
+                // Values line up on the right, shortening with … if needed.
+                Expanded(
+                  child: Text(
+                    value!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: style.copyWith(color: muted),
+                  ),
                 ),
-              ),
+              ],
               if (trailing != null)
                 trailing!
               else if (onTap != null && !destructive)

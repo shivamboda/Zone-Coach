@@ -59,6 +59,9 @@ class LiquidNavBar extends StatefulWidget {
 
   static const _bubble = 52.0;
 
+  /// Space a pinned button leaves above the bar to clear the bubble.
+  static const bubbleClearance = 40.0;
+
   /// Gap in the page colour around the bubble, so it never merges with
   /// something of the same colour scrolled under it.
   static const _gap = 6.0;
